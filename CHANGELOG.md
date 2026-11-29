@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.167] - 2026-11-29
+
+### Added
+
+- **Class Dice** adds eight dice for each of 29 Pathfinder 2e and 8 Starfinder 2e classes to Dicer and Dice So Nice. Each class's artwork replaces the natural 20 numeral.
+
 ## [2.5.166] - 2026-11-25
 
 ### Fixed

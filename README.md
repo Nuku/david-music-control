@@ -188,6 +188,8 @@ Credits synchronize across connected clients, including players who join while t
 
 **StartPlaying Dice** comes with PF2 Director. In Dicer, open **Browse dice themes → Module dice** and select **StartPlaying**. In Dice So Nice, select **StartPlaying** under **Dice Presets**. The set includes d2, d4, d6, d8, d10, d12, d20, and d100, with the StartPlaying wizard hat on the natural 20.
 
+**Class Dice** adds 29 Pathfinder 2e and 8 Starfinder 2e themes to the same menus, under **Pathfinder 2e Classes** and **Starfinder 2e Classes**. Every class has eight matching dice, with class artwork in place of the d20's numeral 20. Nine Pathfinder dice use the portraits shown on the Archives of Nethys class cards. Mechanic and Technomancer use Paizo's official Starfinder First Edition emblems. [Class artwork sources](module/dice/classes/ARTWORK.md)
+
 These modules are optional; enable the ones needed for your chosen features.
 
 | Module | Enables |
