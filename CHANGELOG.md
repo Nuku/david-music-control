@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.168] - 2026-12-03
+
+### Added
+
+- **Player Preferences** adds an optional Token Controls button for recording difficulty, activity, character death, story and tone, table style, and content boundary preferences. Answers are saved per player and world and can be exported to JSON and imported in another world.
+- **GMs** can use the Player Preferences button to see response counts, average ratings, and named player answers for each question.
+
 ## [2.5.167] - 2026-11-29
 
 ### Added

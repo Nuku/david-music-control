@@ -1,0 +1,40 @@
+<form autocomplete="off">
+	<nav class="tabs preferences-nav" aria-label="Preference categories">
+		{{#each tabs}}
+			<button type="button" class="item" data-tab="{{id}}">{{label}}</button>
+		{{/each}}
+	</nav>
+
+	<div class="flexrow">
+		<button type="button" data-action="export-preferences">
+			<i class="fa-solid fa-download" aria-hidden="true"></i> Export
+		</button>
+		<button type="button" data-action="import-preferences">
+			<i class="fa-solid fa-upload" aria-hidden="true"></i> Import
+		</button>
+	</div>
+	<input type="file" data-preferences-file accept=".json,application/json" hidden>
+	<p>Your world’s GMs can see the answers you save.</p>
+
+	<div class="preferences-tabs">
+		{{#each tabs}}
+			<section class="tab" data-tab="{{id}}">
+				{{#if hint}}<p>{{hint}}</p>{{/if}}
+				{{#each fields}}
+					<div class="form-group">
+						<label for="pf2-director-preference-{{key}}">{{label}}</label>
+						<div class="form-fields">
+							<select id="pf2-director-preference-{{key}}" name="{{key}}" {{#if hint}}aria-describedby="pf2-director-preference-hint-{{key}}"{{/if}}>
+								{{selectOptions options selected=value blank=blank}}
+							</select>
+						</div>
+						{{#if hint}}<p class="notes" id="pf2-director-preference-hint-{{key}}">{{hint}}</p>{{/if}}
+					</div>
+				{{/each}}
+			</section>
+		{{/each}}
+	</div>
+	<footer class="sheet-footer flexrow">
+		<button type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save Preferences</button>
+	</footer>
+</form>

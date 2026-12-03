@@ -31,6 +31,7 @@ For a first session:
 
 - [Music and creature ambience](#music-and-creature-ambience)
 - [Scene presentation and vision](#scene-presentation-and-vision)
+- [Player preferences](#player-preferences)
 - [PF2e and SF2e tools](#pf2e-and-sf2e-tools)
 - [End credits](#end-credits)
 - [Optional integrations](#optional-integrations)
@@ -38,6 +39,25 @@ For a first session:
 - [Troubleshooting](#troubleshooting)
 
 Combat and scene music, victory playback, enhanced vision, elevation-based level changes, dramatic health displays, end credits, and the **Skip to Turn** control are available across all three supported systems. The party, chat, creature ambience, fire-light, detected-token image, and door tools below are intended for PF2e/SF2e. The compendium prerequisite filter is PF2e-only.
+
+## Player preferences
+
+The GM can turn on **Enable Player Preferences** under **Configure Settings → PF2 Director**. After reloading, players can click the sliders icon under **Token Controls** on the left.
+
+The form has six tabs. All answers are optional.
+
+- **Difficulty** covers combat challenge, tactical complexity, and puzzle difficulty.
+- **Activities** rates enjoyment of roleplay, combat, exploration, investigation, puzzles, intrigue, and downtime.
+- **Character Death** includes check-ins and returning from death. A rating of 1 means a strong preference to avoid character death, and 5 means the dice decide.
+- **Story & Tone** covers mood, campaign direction, pacing, and use of character backstories.
+- **Table Style** covers rules, roleplay delivery, spotlight, and how to check in about the campaign.
+- **Boundaries** asks how to handle horror, graphic violence, romance, conflict between player characters, and magical loss of character control.
+
+**Save Preferences** stores the answers for the current player in that world. **Export** downloads the answers shown in the form as JSON, including boundary choices. In another world with the feature enabled, select **Import**, choose the file, review the answers, and click **Save Preferences**. Imports from the original five-question form fill only those five fields.
+
+The same sliders button opens a GM overview near the top of the screen. Each tab shows response counts by answer and an average for numeric ratings. Hover over or focus a question to see the names and answers of players who answered it, including offline players with saved responses.
+
+The prompts draw on tabletop resources for campaign expectations and content boundaries. [The Same Page Tool](https://bankuei.wordpress.com/2010/03/27/the-same-page-tool/), [The CATS Method](https://proleary.com/games/the-cats-method/), [Dice & Lore’s preference matrix](https://www.diceandlore.org/home/cloud-shouting-with-a-grognard/aligning-player-gm-expectations), and [Consent in Gaming](https://www.montecookgames.com/store/product/consent-in-gaming/).
 
 ## Music and creature ambience
 

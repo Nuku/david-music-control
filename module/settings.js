@@ -120,6 +120,21 @@ function getAudioHelper() {
 }
 
 const settings = {
+	enablePlayerPreferences: {
+		name: 'Enable Player Preferences',
+		hint: 'Add a Player Preferences button to the Token Controls for everyone in this world.',
+		scope: 'world',
+		config: true,
+		type: Boolean,
+		default: false,
+		requiresReload: true,
+	},
+	playerPreferences: {
+		scope: 'user',
+		config: false,
+		type: Object,
+		default: {},
+	},
 	defaultPlaylist: {
 		name: 'Default Playlist',
 		hint: 'Select the default playlist, otherwise one will be selected at random. Reload to update the list.',
@@ -631,6 +646,11 @@ Hooks.on('renderSettingsConfig', (_app, html) => {
 	}
 
 	const sectionConfigs = [
+		{
+			title: 'Player Preferences',
+			keys: ['enablePlayerPreferences'],
+			gmOnly: true,
+		},
 		{
 			title: 'Music',
 			description: 'Combat playlists, scene matching, and victory audio behavior.',

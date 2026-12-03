@@ -936,3 +936,67 @@
 .pf2-director-performance-report {
 	user-select: text;
 }
+
+:is(#pf2-director-player-preferences, #pf2-director-player-preferences-overview) .preferences-nav {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.25rem;
+	margin-bottom: 0.5rem;
+}
+
+:is(#pf2-director-player-preferences, #pf2-director-player-preferences-overview) .preferences-nav .active {
+	font-weight: 700;
+	box-shadow: inset 0 -2px currentColor;
+}
+
+#pf2-director-player-preferences-overview .window-content {
+	max-height: calc(100vh - 120px);
+	overflow-y: auto;
+}
+
+.preferences-overview .preference-result {
+	padding: 0.55rem 0.7rem;
+	border: 1px solid var(--color-border-light-tertiary, #888);
+	border-radius: 4px;
+	margin-bottom: 0.4rem;
+}
+
+.preferences-overview .preference-result header {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 0.25rem 1rem;
+}
+
+.preferences-overview .preference-breakdown {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 0.5rem;
+	padding: 0;
+	margin: 0.3rem 0 0;
+	list-style: none;
+}
+
+.preferences-overview .preference-breakdown li {
+	padding: 0.15rem 0.45rem;
+	border: 1px solid var(--color-border-light-tertiary, #888);
+	border-radius: 4px;
+}
+
+.preferences-overview .preference-answers {
+	display: none;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 0.25rem 0.75rem;
+	margin: 0.5rem 0 0;
+	padding-top: 0.5rem;
+	border-top: 1px solid var(--color-border-light-tertiary, #888);
+	overflow-wrap: anywhere;
+}
+
+.preferences-overview .preference-result:is(:hover, :focus-within) .preference-answers {
+	display: grid;
+}
+
+.preferences-overview :is(.preference-answers dd, .preference-no-answers) {
+	margin: 0;
+}

@@ -1,0 +1,37 @@
+<div class="preferences-overview">
+	{{#if loadFailed}}
+		<p role="alert">Couldn’t load player preferences. Reopen the overview to try again.</p>
+	{{else}}
+		<nav class="tabs preferences-nav" aria-label="Preference categories">
+			{{#each tabs}}
+				<button type="button" class="item" data-tab="{{id}}">{{label}}</button>
+			{{/each}}
+		</nav>
+		<p class="preferences-overview-hint">Hover over or focus a question to see who gave each answer.</p>
+
+		<div class="preferences-tabs">
+			{{#each tabs}}
+				<section class="tab" data-tab="{{id}}" aria-label="{{label}}">
+					{{#each fields}}
+						<article class="preference-result" {{#if count}}tabindex="0"{{/if}} aria-labelledby="pf2-director-result-{{key}}">
+							<header>
+								<strong id="pf2-director-result-{{key}}">{{label}}</strong>
+								{{#if average}}<span>Average {{average}} / 5</span>{{/if}}
+							</header>
+							{{#if count}}
+								<ul class="preference-breakdown" aria-label="Response counts by answer">
+									{{#each breakdown}}<li>{{label}} <strong>×{{count}}</strong></li>{{/each}}
+								</ul>
+								<dl class="preference-answers" aria-label="Individual responses">
+									{{#each answers}}<dt>{{name}}</dt><dd>{{answer}}</dd>{{/each}}
+								</dl>
+							{{else}}
+								<p class="preference-no-answers">No answers yet</p>
+							{{/if}}
+						</article>
+					{{/each}}
+				</section>
+			{{/each}}
+		</div>
+	{{/if}}
+</div>
