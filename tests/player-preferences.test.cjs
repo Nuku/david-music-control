@@ -51,7 +51,8 @@ test('ratings and boundary choices round-trip across worlds and malformed export
 	vm.runInContext(source, context);
 	const app = vm.runInContext('new PlayerPreferences()', context);
 	const input = { combatDifficulty: '4', roleplay: '2', combat: '3', exploration: '', characterDeath: '5',
-		storyPace: '2', deathCheckIn: 'surprise', feedback: 'private', horrorBoundary: 'offscreen' };
+		storyPace: '2', deathCheckIn: 'surprise', feedback: 'private', horrorBoundary: 'offscreen',
+		pcFlirtingBoundary: 'okay', pcRomanceBoundary: 'omit', npcFlirtingBoundary: 'discuss' };
 	await app._updateObject(null, input);
 	const [key, preferences] = saved;
 	assert.equal(key, 'playerPreferences');
@@ -62,15 +63,18 @@ test('ratings and boundary choices round-trip across worlds and malformed export
 	assert.equal(preferences.deathCheckIn, 'surprise');
 	assert.equal(preferences.feedback, 'private');
 	assert.equal(preferences.horrorBoundary, 'offscreen');
-	assert.equal(preferences.romanceBoundary, null);
+	assert.equal(preferences.pcFlirtingBoundary, 'okay');
+	assert.equal(preferences.pcRomanceBoundary, 'omit');
+	assert.equal(preferences.npcFlirtingBoundary, 'discuss');
+	assert.equal(preferences.npcRomanceBoundary, null);
 
 	const stringifyPreferences = vm.runInContext('stringifyPreferences', context);
 	const json = stringifyPreferences(preferences);
 	const data = JSON.parse(json);
 	const parsePreferences = vm.runInContext('parsePreferences', context);
-	assert.equal(data.version, 2);
+	assert.equal(data.version, 3);
 	assert.deepEqual({ ...parsePreferences(json) }, { ...preferences });
-	assert.throws(() => parsePreferences(JSON.stringify({ ...data, version: 3 })), /Invalid/);
+	assert.throws(() => parsePreferences(JSON.stringify({ ...data, version: 4 })), /Invalid/);
 	assert.throws(() => parsePreferences(JSON.stringify({
 		...data,
 		preferences: { ...preferences, characterDeath: 6 },
@@ -83,6 +87,16 @@ test('ratings and boundary choices round-trip across worlds and malformed export
 		...data,
 		preferences: { ...preferences, storyPace: undefined },
 	})), /Invalid/);
+
+	const previousPreferences = { ...preferences, romanceBoundary: 'offscreen' };
+	for (const key of ['pcFlirtingBoundary', 'pcRomanceBoundary', 'npcFlirtingBoundary', 'npcRomanceBoundary']) {
+		delete previousPreferences[key];
+	}
+	const previous = parsePreferences(JSON.stringify({ ...data, version: 2, preferences: previousPreferences }));
+	assert.equal(previous.pcRomanceBoundary, 'offscreen');
+	assert.equal(previous.npcRomanceBoundary, 'offscreen');
+	assert.equal(Object.hasOwn(previous, 'pcFlirtingBoundary'), false);
+	assert.equal(Object.hasOwn(previous, 'npcFlirtingBoundary'), false);
 });
 
 test('legacy ratings remain readable and legacy imports only supply the original fields', () => {
@@ -116,8 +130,8 @@ test('the GM overview counts only answered questions and includes offline player
 		['gm', { name: 'GM', isGM: true }],
 	]);
 	const records = [
-		['online', { combatDifficulty: 5, horrorBoundary: 'discuss' }],
-		['offline', { combatDifficulty: 2, horrorBoundary: 'offscreen' }],
+		['online', { combatDifficulty: 5, horrorBoundary: 'discuss', pcRomanceBoundary: null, romanceBoundary: 'omit' }],
+		['offline', { combatDifficulty: 2, horrorBoundary: 'offscreen', romanceBoundary: 'discuss' }],
 		['blank', { combatDifficulty: null, horrorBoundary: 'discuss', characterDeath: 8 }],
 		['gm', { combatDifficulty: 1, horrorBoundary: 'omit' }],
 		['removed', { combatDifficulty: 1 }],
@@ -158,6 +172,12 @@ test('the GM overview counts only answered questions and includes offline player
 	const death = tabs.find(({ id }) => id === 'character-death').fields[0];
 	assert.equal(death.count, 0);
 	assert.equal(death.average, null);
+	const boundaries = tabs.find(({ id }) => id === 'boundaries').fields;
+	const pcRomance = boundaries.find(({ key }) => key === 'pcRomanceBoundary');
+	const npcRomance = boundaries.find(({ key }) => key === 'npcRomanceBoundary');
+	assert.deepEqual(Array.from(pcRomance.answers, ({ name }) => name), ['Avery']);
+	assert.deepEqual(Array.from(npcRomance.answers, ({ name }) => name), ['Avery', 'Zuri']);
+	assert.equal(boundaries.find(({ key }) => key === 'pcFlirtingBoundary').count, 0);
 
 	context.game.user.isGM = false;
 	assert.equal((await app.getData()).tabs.length, 0);

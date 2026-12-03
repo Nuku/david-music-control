@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.169] - 2026-12-03
+
+### Added
+
+- **Player Preferences** now lets players set separate boundaries for flirting and romance with PCs and NPCs.
+
 ## [2.5.168] - 2026-12-03
 
 ### Added

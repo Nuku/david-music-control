@@ -6,7 +6,7 @@ const TOOL = 'pf2-director-player-preferences';
 const OVERVIEW = 'pf2-director-player-preferences-overview';
 const TAB_CONFIG = { navSelector: '.tabs', contentSelector: '.preferences-tabs', initial: 'difficulty' };
 const EXPORT_FORMAT = 'pf2-director-player-preferences';
-const EXPORT_VERSION = 2;
+const EXPORT_VERSION = 3;
 const RATINGS = { 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' };
 const BOUNDARY_CHOICES = {
 	okay: 'Okay to include',
@@ -87,7 +87,10 @@ const TABS = [
 		fields: [
 			{ key: 'horrorBoundary', label: 'Horror and Dread' },
 			{ key: 'violenceBoundary', label: 'Graphic Violence' },
-			{ key: 'romanceBoundary', label: 'Character Romance' },
+			{ key: 'pcFlirtingBoundary', label: 'Another PC Flirting With My Character', since: 3 },
+			{ key: 'pcRomanceBoundary', label: 'Romance With Another PC', legacyKey: 'romanceBoundary' },
+			{ key: 'npcFlirtingBoundary', label: 'An NPC Flirting With My Character', since: 3 },
+			{ key: 'npcRomanceBoundary', label: 'Romance With an NPC', legacyKey: 'romanceBoundary' },
 			{ key: 'partyConflictBoundary', label: 'Conflict Between Player Characters' },
 			{ key: 'lossOfControlBoundary', label: 'Magical Control of My Character' },
 		].map((field) => ({ ...field, choices: BOUNDARY_CHOICES })),
@@ -117,19 +120,29 @@ function stringifyPreferences(preferences) {
 	return JSON.stringify({ format: EXPORT_FORMAT, version: EXPORT_VERSION, preferences }, null, 2);
 }
 
+function readPreference(preferences, { key, legacyKey }) {
+	if (legacyKey && preferences && !Object.hasOwn(preferences, key)) return preferences[legacyKey];
+	return preferences?.[key];
+}
+
 function parsePreferences(text) {
 	const data = JSON.parse(text);
-	if (data?.format !== EXPORT_FORMAT || ![1, EXPORT_VERSION].includes(data.version)) {
+	if (data?.format !== EXPORT_FORMAT || ![1, 2, EXPORT_VERSION].includes(data.version)) {
 		throw new Error('Invalid player preferences export.');
 	}
 
-	const original = data.version === 1;
-	const fields = original ? FIELDS.filter(({ key }) => ORIGINAL_FIELDS.has(key)) : FIELDS;
-	const values = original ? data.ratings : data.preferences;
-	if (!values || !fields.every((field) => isValidPreference(field, values[field.key]))) {
-		throw new Error('Invalid player preferences export.');
+	const { version } = data;
+	const values = version === 1 ? data.ratings : data.preferences;
+	const preferences = {};
+	for (const field of FIELDS) {
+		if (version === 1 && !ORIGINAL_FIELDS.has(field.key)) continue;
+		if ((field.since ?? 1) > version) continue;
+		const sourceKey = version === 2 ? field.legacyKey ?? field.key : field.key;
+		const value = values?.[sourceKey];
+		if (!isValidPreference(field, value)) throw new Error('Invalid player preferences export.');
+		preferences[field.key] = value;
 	}
-	return Object.fromEntries(fields.map(({ key }) => [key, values[key]]));
+	return preferences;
 }
 
 function summarizeQuestion(field, players) {
@@ -139,7 +152,7 @@ function summarizeQuestion(field, players) {
 	let total = 0;
 
 	for (const { name, preferences } of players) {
-		const value = preferences?.[field.key];
+		const value = readPreference(preferences, field);
 		if (value == null || !isValidPreference(field, value)) continue;
 
 		answers.push({ name, answer: options[value] });
@@ -238,7 +251,7 @@ class PlayerPreferences extends FormApplication {
 					...field,
 					options: field.choices ?? RATINGS,
 					blank: field.choices ? 'No answer' : 'Unrated',
-					value: preferences?.[field.key] ?? '',
+					value: readPreference(preferences, field) ?? '',
 				})),
 			})),
 		};

@@ -51,9 +51,11 @@ The form has six tabs. All answers are optional.
 - **Character Death** includes check-ins and returning from death. A rating of 1 means a strong preference to avoid character death, and 5 means the dice decide.
 - **Story & Tone** covers mood, campaign direction, pacing, and use of character backstories.
 - **Table Style** covers rules, roleplay delivery, spotlight, and how to check in about the campaign.
-- **Boundaries** asks how to handle horror, graphic violence, romance, conflict between player characters, and magical loss of character control.
+- **Boundaries** asks how to handle horror, graphic violence, flirting and romance with PCs and NPCs, conflict between player characters, and magical loss of character control.
 
 **Save Preferences** stores the answers for the current player in that world. **Export** downloads the answers shown in the form as JSON, including boundary choices. In another world with the feature enabled, select **Import**, choose the file, review the answers, and click **Save Preferences**. Imports from the original five-question form fill only those five fields.
+
+An existing **Character Romance** answer applies to both romance questions until you set them individually. Older exports containing **Character Romance** fill both romance questions and leave flirting answers as they are.
 
 The same sliders button opens a GM overview near the top of the screen. Each tab shows response counts by answer and an average for numeric ratings. Hover over or focus a question to see the names and answers of players who answered it, including offline players with saved responses.
 
