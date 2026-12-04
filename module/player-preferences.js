@@ -7,7 +7,7 @@ const OVERVIEW = 'pf2-director-player-preferences-overview';
 const TAB_CONFIG = { navSelector: '.tabs', contentSelector: '.preferences-tabs', initial: 'difficulty' };
 const EXPORT_FORMAT = 'pf2-director-player-preferences';
 const EXPORT_VERSION = 3;
-const RATINGS = { 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' };
+const ENJOYMENT_SCALE = ['Very little enjoyment', 'Some enjoyment', 'Moderate enjoyment', 'High enjoyment', 'A lot of enjoyment'];
 const BOUNDARY_CHOICES = {
 	okay: 'Okay to include',
 	discuss: 'Check with me first',
@@ -20,15 +20,18 @@ const TABS = [
 		id: 'difficulty',
 		label: 'Difficulty',
 		fields: [
-			{ key: 'combatDifficulty', label: 'Combat Difficulty', hint: '1 — Easy encounters · 5 — Very challenging encounters' },
-			{ key: 'tacticalComplexity', label: 'Tactical Complexity', hint: '1 — Straightforward fights · 5 — Lots of terrain, positioning, and teamwork' },
-			{ key: 'puzzleDifficulty', label: 'Puzzle Difficulty', hint: '1 — Clear clues and quick solves · 5 — Challenging puzzles' },
+			{ key: 'combatDifficulty', label: 'Combat Difficulty',
+				scale: ['Easy encounters', 'Mild challenge', 'Moderate challenge', 'Hard encounters', 'Very challenging encounters'] },
+			{ key: 'tacticalComplexity', label: 'Tactical Complexity',
+				scale: ['Straightforward fights', 'Light tactics', 'Moderate tactics', 'Tactical teamwork', 'Complex positioning and teamwork'] },
+			{ key: 'puzzleDifficulty', label: 'Puzzle Difficulty',
+				scale: ['Clear clues and quick solves', 'Easy puzzles', 'Moderate puzzles', 'Hard puzzles', 'Challenging puzzles with subtle clues'] },
 		],
 	},
 	{
 		id: 'activities',
 		label: 'Activities',
-		hint: 'Rate each activity separately. 1 means very little enjoyment. 5 means a lot of enjoyment.',
+		hint: 'Rate how much you enjoy each activity.',
 		fields: [
 			{ key: 'roleplay', label: 'Roleplay' },
 			{ key: 'combat', label: 'Combat' },
@@ -37,13 +40,14 @@ const TABS = [
 			{ key: 'puzzles', label: 'Puzzles and Riddles' },
 			{ key: 'intrigue', label: 'Social and Political Intrigue' },
 			{ key: 'downtime', label: 'Downtime and Crafting' },
-		],
+		].map((field) => ({ ...field, scale: ENJOYMENT_SCALE })),
 	},
 	{
 		id: 'character-death',
 		label: 'Character Death',
 		fields: [
-			{ key: 'characterDeath', label: 'Character Death', hint: '1 — Strong preference to avoid character death · 5 — Let the dice decide' },
+			{ key: 'characterDeath', label: 'Character Death',
+				scale: ['Strongly prefer to avoid death', 'Prefer a chance to prevent it', 'Accept death if stakes are clear', 'Usually let the dice decide', 'Let the dice decide'] },
 			{ key: 'deathCheckIn', label: 'Check In Before a Death Is Final', choices: {
 				always: 'Always check with me',
 				surprise: 'Check if the death is unexpected',
@@ -60,19 +64,26 @@ const TABS = [
 		id: 'story',
 		label: 'Story & Tone',
 		fields: [
-			{ key: 'campaignTone', label: 'Campaign Tone', hint: '1 — Lighthearted · 5 — Grim and serious' },
-			{ key: 'campaignDirection', label: 'Campaign Direction', hint: '1 — Clear story hooks · 5 — Player-led sandbox' },
-			{ key: 'storyPace', label: 'Story Pace', hint: '1 — Slow burn with room to linger · 5 — Fast-moving story' },
-			{ key: 'backstoryFocus', label: 'Character Backstory', hint: '1 — Stays in the background · 5 — Drives major story arcs' },
+			{ key: 'campaignTone', label: 'Campaign Tone',
+				scale: ['Lighthearted', 'Mostly light with serious moments', 'A mix of light and serious', 'Mostly serious', 'Grim and serious'] },
+			{ key: 'campaignDirection', label: 'Campaign Direction',
+				scale: ['Guided by clear story hooks', 'Mostly guided, with room to choose', 'Mix of guided and player-led play', 'Mostly player-led, with some hooks', 'Player-led sandbox'] },
+			{ key: 'storyPace', label: 'Story Pace',
+				scale: ['Slow burn with room to linger', 'Unhurried', 'Moderate pace', 'Brisk pace', 'Fast-moving story'] },
+			{ key: 'backstoryFocus', label: 'Character Backstory',
+				scale: ['Stays in the background', 'Occasional callbacks', 'Regular ties to the plot', 'Shapes some story arcs', 'Drives major story arcs'] },
 		],
 	},
 	{
 		id: 'table-style',
 		label: 'Table Style',
 		fields: [
-			{ key: 'rulesStyle', label: 'Rules and Rulings', hint: '1 — Flexible rulings · 5 — Closely follow written rules' },
-			{ key: 'roleplayStyle', label: 'Roleplay Delivery', hint: '1 — Describe what I do · 5 — Speak and act in character' },
-			{ key: 'spotlight', label: 'Character Spotlight', hint: '1 — Mostly shared scenes · 5 — Regular scenes focused on my character' },
+			{ key: 'rulesStyle', label: 'Rules and Rulings',
+				scale: ['Flexible rulings', 'Favor flexible rulings', 'Balance rules and rulings', 'Usually follow written rules', 'Closely follow written rules'] },
+			{ key: 'roleplayStyle', label: 'Roleplay Delivery',
+				scale: ['Describe what I do', 'Mostly describe my actions', 'Mix description and dialogue', 'Mostly speak in character', 'Speak and act in character'] },
+			{ key: 'spotlight', label: 'Character Spotlight',
+				scale: ['Mostly shared scenes', 'Occasional moments of focus', 'Mix of group and solo focus', 'Frequent moments of focus', 'Regular scenes focused on me'] },
 			{ key: 'feedback', label: 'Campaign Check-ins', choices: {
 				private: 'One-on-one',
 				group: 'As a group',
@@ -100,6 +111,10 @@ const FIELDS = TABS.flatMap(({ fields }) => fields);
 
 function isRating(value) {
 	return Number.isInteger(value) && value >= 1 && value <= 5;
+}
+
+function getAnswerOptions(field) {
+	return field.choices ?? Object.fromEntries(field.scale.map((label, index) => [index + 1, `${index + 1} — ${label}`]));
 }
 
 function isValidPreference({ choices }, value) {
@@ -146,7 +161,7 @@ function parsePreferences(text) {
 }
 
 function summarizeQuestion(field, players) {
-	const options = field.choices ?? RATINGS;
+	const options = getAnswerOptions(field);
 	const answers = [];
 	const counts = new Map();
 	let total = 0;
@@ -157,20 +172,21 @@ function summarizeQuestion(field, players) {
 
 		answers.push({ name, answer: options[value] });
 		counts.set(String(value), (counts.get(String(value)) ?? 0) + 1);
-		if (!field.choices) total += value;
+		if (field.scale) total += value;
 	}
 
 	const breakdown = Object.entries(options)
 		.filter(([value]) => counts.has(value))
 		.map(([value, label]) => ({ label, count: counts.get(value) }));
+	const mean = field.scale && answers.length ? total / answers.length : null;
 	return {
 		...field,
 		answers,
 		count: answers.length,
 		breakdown,
-		average: !field.choices && answers.length
-			? (total / answers.length).toLocaleString(undefined, { maximumFractionDigits: 2 })
-			: null,
+		average: mean?.toLocaleString(undefined, { maximumFractionDigits: 2 }) ?? null,
+		averageMeaning: Number.isInteger(mean) ? field.scale[mean - 1] : null,
+		scaleGuide: field.scale ? `${options[1]} · ${options[5]}` : null,
 	};
 }
 
@@ -249,7 +265,7 @@ class PlayerPreferences extends FormApplication {
 				...tab,
 				fields: tab.fields.map((field) => ({
 					...field,
-					options: field.choices ?? RATINGS,
+					options: getAnswerOptions(field),
 					blank: field.choices ? 'No answer' : 'Unrated',
 					value: readPreference(preferences, field) ?? '',
 				})),

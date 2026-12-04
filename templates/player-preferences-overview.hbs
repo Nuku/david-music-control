@@ -16,8 +16,11 @@
 						<article class="preference-result" {{#if count}}tabindex="0"{{/if}} aria-labelledby="pf2-director-result-{{key}}">
 							<header>
 								<strong id="pf2-director-result-{{key}}">{{label}}</strong>
-								{{#if average}}<span>Average {{average}} / 5</span>{{/if}}
+								{{#if average}}
+									<span>Average {{average}} / 5{{#if averageMeaning}} · {{averageMeaning}}{{/if}}</span>
+								{{/if}}
 							</header>
+							{{#if scaleGuide}}<p class="preference-scale">{{scaleGuide}}</p>{{/if}}
 							{{#if count}}
 								<ul class="preference-breakdown" aria-label="Response counts by answer">
 									{{#each breakdown}}<li>{{label}} <strong>×{{count}}</strong></li>{{/each}}

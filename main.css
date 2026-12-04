@@ -968,6 +968,11 @@
 	gap: 0.25rem 1rem;
 }
 
+.preferences-overview .preference-scale {
+	margin: 0.2rem 0;
+	font-size: 0.9em;
+}
+
 .preferences-overview .preference-breakdown {
 	display: flex;
 	flex-wrap: wrap;

@@ -24,11 +24,10 @@
 					<div class="form-group">
 						<label for="pf2-director-preference-{{key}}">{{label}}</label>
 						<div class="form-fields">
-							<select id="pf2-director-preference-{{key}}" name="{{key}}" {{#if hint}}aria-describedby="pf2-director-preference-hint-{{key}}"{{/if}}>
+							<select id="pf2-director-preference-{{key}}" name="{{key}}">
 								{{selectOptions options selected=value blank=blank}}
 							</select>
 						</div>
-						{{#if hint}}<p class="notes" id="pf2-director-preference-hint-{{key}}">{{hint}}</p>{{/if}}
 					</div>
 				{{/each}}
 			</section>

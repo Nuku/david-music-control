@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.170] - 2026-12-04
+
+### Fixed
+
+- **Player Preferences** explains what each rating means in the player form and GM overview.
+
 ## [2.5.169] - 2026-12-03
 
 ### Added

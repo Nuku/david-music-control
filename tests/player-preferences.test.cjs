@@ -112,6 +112,8 @@ test('legacy ratings remain readable and legacy imports only supply the original
 	assert.equal(tabs.length, 6);
 	assert.equal(tabs[0].fields[0].value, 4);
 	assert.equal(tabs.find(({ id }) => id === 'story').fields[0].value, '');
+	const direction = tabs.find(({ id }) => id === 'story').fields.find(({ key }) => key === 'campaignDirection');
+	assert.equal(direction.options[2], '2 — Mostly guided, with room to choose');
 
 	const parsePreferences = vm.runInContext('parsePreferences', context);
 	const legacy = { format: 'pf2-director-player-preferences', version: 1, ratings };
@@ -130,7 +132,7 @@ test('the GM overview counts only answered questions and includes offline player
 		['gm', { name: 'GM', isGM: true }],
 	]);
 	const records = [
-		['online', { combatDifficulty: 5, horrorBoundary: 'discuss', pcRomanceBoundary: null, romanceBoundary: 'omit' }],
+		['online', { combatDifficulty: 5, campaignDirection: 2, horrorBoundary: 'discuss', pcRomanceBoundary: null, romanceBoundary: 'omit' }],
 		['offline', { combatDifficulty: 2, horrorBoundary: 'offscreen', romanceBoundary: 'discuss' }],
 		['blank', { combatDifficulty: null, horrorBoundary: 'discuss', characterDeath: 8 }],
 		['gm', { combatDifficulty: 1, horrorBoundary: 'omit' }],
@@ -161,9 +163,15 @@ test('the GM overview counts only answered questions and includes offline player
 	const combat = tabs.find(({ id }) => id === 'difficulty').fields[0];
 	assert.equal(combat.count, 2);
 	assert.equal(combat.average, (3.5).toLocaleString());
+	assert.equal(combat.averageMeaning, null);
 	assert.deepEqual(Array.from(combat.answers, ({ name, answer }) => [name, answer]), [
-		['Avery', '2'], ['Zuri', '5'],
+		['Avery', '2 — Mild challenge'], ['Zuri', '5 — Very challenging encounters'],
 	]);
+	const direction = tabs.find(({ id }) => id === 'story').fields.find(({ key }) => key === 'campaignDirection');
+	assert.equal(direction.average, '2');
+	assert.equal(direction.averageMeaning, 'Mostly guided, with room to choose');
+	assert.equal(direction.scaleGuide, '1 — Guided by clear story hooks · 5 — Player-led sandbox');
+	assert.equal(direction.breakdown[0].label, '2 — Mostly guided, with room to choose');
 	const horror = tabs.find(({ id }) => id === 'boundaries').fields[0];
 	assert.equal(horror.average, null);
 	assert.deepEqual(Array.from(horror.breakdown, ({ label, count }) => [label, count]), [
