@@ -164,7 +164,7 @@ function summarizeQuestion(field, players) {
 	const options = getAnswerOptions(field);
 	const answers = [];
 	const counts = new Map();
-	let total = 0;
+	const ratings = [];
 
 	for (const { name, preferences } of players) {
 		const value = readPreference(preferences, field);
@@ -172,13 +172,16 @@ function summarizeQuestion(field, players) {
 
 		answers.push({ name, answer: options[value] });
 		counts.set(String(value), (counts.get(String(value)) ?? 0) + 1);
-		if (field.scale) total += value;
+		if (field.scale) ratings.push(value);
 	}
 
 	const breakdown = Object.entries(options)
 		.filter(([value]) => counts.has(value))
 		.map(([value, label]) => ({ label, count: counts.get(value) }));
-	const mean = field.scale && answers.length ? total / answers.length : null;
+	ratings.sort((a, b) => a - b);
+	const middle = (ratings.length - 1) / 2;
+	const median = ratings.length ? (ratings[Math.floor(middle)] + ratings[Math.ceil(middle)]) / 2 : null;
+	const mean = ratings.length ? ratings.reduce((sum, value) => sum + value, 0) / ratings.length : null;
 	return {
 		...field,
 		answers,
@@ -186,6 +189,8 @@ function summarizeQuestion(field, players) {
 		breakdown,
 		average: mean?.toLocaleString(undefined, { maximumFractionDigits: 2 }) ?? null,
 		averageMeaning: Number.isInteger(mean) ? field.scale[mean - 1] : null,
+		median: median?.toLocaleString(undefined, { maximumFractionDigits: 2 }) ?? null,
+		medianMeaning: Number.isInteger(median) ? field.scale[median - 1] : null,
 		scaleGuide: field.scale ? `${options[1]} · ${options[5]}` : null,
 	};
 }

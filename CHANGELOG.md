@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.171] - 2026-12-05
+
+### Added
+
+- The GM **Player Preferences** overview shows the median alongside the mean for numeric ratings.
+
 ## [2.5.170] - 2026-12-04
 
 ### Fixed

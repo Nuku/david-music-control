@@ -17,7 +17,10 @@
 							<header>
 								<strong id="pf2-director-result-{{key}}">{{label}}</strong>
 								{{#if average}}
-									<span>Average {{average}} / 5{{#if averageMeaning}} · {{averageMeaning}}{{/if}}</span>
+									<div>
+										<span>Mean {{average}} / 5{{#if averageMeaning}} ({{averageMeaning}}){{/if}}</span>
+										· <span>Median {{median}} / 5{{#if medianMeaning}} ({{medianMeaning}}){{/if}}</span>
+									</div>
 								{{/if}}
 							</header>
 							{{#if scaleGuide}}<p class="preference-scale">{{scaleGuide}}</p>{{/if}}

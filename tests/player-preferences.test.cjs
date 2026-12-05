@@ -132,9 +132,9 @@ test('the GM overview counts only answered questions and includes offline player
 		['gm', { name: 'GM', isGM: true }],
 	]);
 	const records = [
-		['online', { combatDifficulty: 5, campaignDirection: 2, horrorBoundary: 'discuss', pcRomanceBoundary: null, romanceBoundary: 'omit' }],
-		['offline', { combatDifficulty: 2, horrorBoundary: 'offscreen', romanceBoundary: 'discuss' }],
-		['blank', { combatDifficulty: null, horrorBoundary: 'discuss', characterDeath: 8 }],
+		['online', { combatDifficulty: 5, campaignDirection: 2, storyPace: 5, horrorBoundary: 'discuss', pcRomanceBoundary: null, romanceBoundary: 'omit' }],
+		['offline', { combatDifficulty: 2, storyPace: 1, horrorBoundary: 'offscreen', romanceBoundary: 'discuss' }],
+		['blank', { combatDifficulty: null, storyPace: 2, horrorBoundary: 'discuss', characterDeath: 8 }],
 		['gm', { combatDifficulty: 1, horrorBoundary: 'omit' }],
 		['removed', { combatDifficulty: 1 }],
 	];
@@ -164,22 +164,31 @@ test('the GM overview counts only answered questions and includes offline player
 	assert.equal(combat.count, 2);
 	assert.equal(combat.average, (3.5).toLocaleString());
 	assert.equal(combat.averageMeaning, null);
+	assert.equal(combat.median, (3.5).toLocaleString());
+	assert.equal(combat.medianMeaning, null);
 	assert.deepEqual(Array.from(combat.answers, ({ name, answer }) => [name, answer]), [
 		['Avery', '2 — Mild challenge'], ['Zuri', '5 — Very challenging encounters'],
 	]);
 	const direction = tabs.find(({ id }) => id === 'story').fields.find(({ key }) => key === 'campaignDirection');
 	assert.equal(direction.average, '2');
 	assert.equal(direction.averageMeaning, 'Mostly guided, with room to choose');
+	assert.equal(direction.median, '2');
 	assert.equal(direction.scaleGuide, '1 — Guided by clear story hooks · 5 — Player-led sandbox');
 	assert.equal(direction.breakdown[0].label, '2 — Mostly guided, with room to choose');
+	const pace = tabs.find(({ id }) => id === 'story').fields.find(({ key }) => key === 'storyPace');
+	assert.equal(pace.average, (2.67).toLocaleString());
+	assert.equal(pace.median, '2');
+	assert.equal(pace.medianMeaning, 'Unhurried');
 	const horror = tabs.find(({ id }) => id === 'boundaries').fields[0];
 	assert.equal(horror.average, null);
+	assert.equal(horror.median, null);
 	assert.deepEqual(Array.from(horror.breakdown, ({ label, count }) => [label, count]), [
 		['Check with me first', 2], ['Fade to black', 1],
 	]);
 	const death = tabs.find(({ id }) => id === 'character-death').fields[0];
 	assert.equal(death.count, 0);
 	assert.equal(death.average, null);
+	assert.equal(death.median, null);
 	const boundaries = tabs.find(({ id }) => id === 'boundaries').fields;
 	const pcRomance = boundaries.find(({ key }) => key === 'pcRomanceBoundary');
 	const npcRomance = boundaries.find(({ key }) => key === 'npcRomanceBoundary');

@@ -57,7 +57,7 @@ The form has six tabs. All answers are optional.
 
 An existing **Character Romance** answer applies to both romance questions until you set them individually. Older exports containing **Character Romance** fill both romance questions and leave flirting answers as they are.
 
-The same sliders button opens a GM overview near the top of the screen. Each tab shows response counts by answer and an average for numeric ratings. Hover over or focus a question to see the names and answers of players who answered it, including offline players with saved responses.
+The same sliders button opens a GM overview near the top of the screen. Each tab shows response counts by answer and the mean and median for numeric ratings. Hover over or focus a question to see the names and answers of players who answered it, including offline players with saved responses.
 
 The prompts draw on tabletop resources for campaign expectations and content boundaries. [The Same Page Tool](https://bankuei.wordpress.com/2010/03/27/the-same-page-tool/), [The CATS Method](https://proleary.com/games/the-cats-method/), [Dice & Lore’s preference matrix](https://www.diceandlore.org/home/cloud-shouting-with-a-grognard/aligning-player-gm-expectations), and [Consent in Gaming](https://www.montecookgames.com/store/product/consent-in-gaming/).
 
