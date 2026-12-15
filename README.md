@@ -174,6 +174,13 @@ Enable **Enable Villain Points** to track characters' hero and mythic point spen
 
 The GM gets a floating counter with manual adjustment and villain-point reroll buttons on eligible d20 chat messages. An optional dread sound and synchronized overlay accompany gains and spending. A gap of at least 12 hours between consecutive messages in the last five chat messages resets both the spending counter and villain points.
 
+### Multi-Stage Bosses
+
+Enable **Enable Multi-Stage Bosses** under **PF2e / SF2e Tools** to show a **Make Boss** bar on the sheet of any PF2e/SF2e NPC at least +2 levels above the party average. Converting a monster into a Boss halves its maximum HP per stage and tracks 3 stages:
+
+- Dropping to 0 HP in Stage 1 or Stage 2 snaps HP back to full, clears PC-originated negative effects/conditions along with `prone`, `wounded`, and `dying`, and plays an escalating synchronized special effect for the table.
+- In Stage 3, the Boss becomes **Desperate** (-2 to AC and all saves, +1 to attack rolls, spell/class DCs, and inline monster power DCs). Dropping to 0 HP in Stage 3 defeats the Boss with a final victory effect.
+
 ### Force Fields
 
 An active **Effect: Force Field** (`effect-force-field`) uses its HP badge to absorb supported physical and energy damage. A public chat message reports absorption and remaining field HP, including fully absorbed hits.

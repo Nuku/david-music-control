@@ -1005,3 +1005,461 @@
 .preferences-overview :is(.preference-answers dd, .preference-no-answers) {
 	margin: 0;
 }
+
+.dmc-boss-bar {
+	align-items: center;
+	background: linear-gradient(90deg, rgba(48, 10, 10, 0.94), rgba(92, 18, 18, 0.92));
+	border: 1px solid rgba(215, 179, 139, 0.45);
+	border-radius: 5px;
+	color: #f6e7dc;
+	display: flex;
+	flex: 0 0 auto;
+	gap: 0.6rem;
+	justify-content: space-between;
+	margin: 0.3rem 0.4rem;
+	padding: 0.35rem 0.65rem;
+}
+
+.dmc-boss-bar.is-eligible {
+	background: linear-gradient(90deg, rgba(42, 28, 14, 0.92), rgba(74, 48, 20, 0.9));
+}
+
+.dmc-boss-bar.is-defeated {
+	background: linear-gradient(90deg, rgba(35, 35, 38, 0.92), rgba(55, 50, 52, 0.9));
+	border-color: rgba(180, 180, 180, 0.35);
+	color: #d7d7dc;
+}
+
+.dmc-boss-bar-info {
+	align-items: center;
+	display: flex;
+	font-size: 0.85rem;
+	font-weight: 700;
+	gap: 0.45rem;
+	min-width: 0;
+}
+
+.dmc-boss-bar-info i {
+	color: #e6c38d;
+}
+
+.dmc-boss-pips {
+	align-items: center;
+	display: inline-flex;
+	gap: 0.3rem;
+	margin-left: 0.25rem;
+}
+
+.dmc-boss-pip {
+	background: rgba(255, 255, 255, 0.16);
+	border: 1px solid rgba(230, 195, 141, 0.6);
+	border-radius: 50%;
+	display: inline-block;
+	height: 0.6rem;
+	width: 0.6rem;
+}
+
+.dmc-boss-pip.is-current {
+	background: #e6c38d;
+	box-shadow: 0 0 6px rgba(230, 195, 141, 0.8);
+}
+
+.dmc-boss-pip.is-complete {
+	background: #b92c2c;
+	border-color: #f1a8a8;
+}
+
+.dmc-boss-toggle-btn {
+	background: rgba(255, 245, 232, 0.12);
+	border: 1px solid rgba(230, 195, 141, 0.55);
+	border-radius: 4px;
+	color: #fff3e8;
+	cursor: pointer;
+	flex: 0 0 auto;
+	font-size: 0.78rem;
+	font-weight: 600;
+	line-height: 1.2;
+	padding: 0.25rem 0.55rem;
+	width: auto;
+}
+
+.dmc-boss-toggle-btn:hover {
+	background: rgba(230, 195, 141, 0.26);
+	box-shadow: 0 0 6px rgba(230, 195, 141, 0.35);
+}
+
+.dmc-boss-chat-card {
+	border-left: 3px solid #9b1c1c;
+	padding: 0.35rem 0.55rem;
+}
+
+.dmc-boss-chat-card h4 {
+	color: #8f1616;
+	margin: 0 0 0.25rem;
+}
+
+.dmc-boss-chat-card.dmc-boss-chat-defeated {
+	border-left-color: #4a4a50;
+}
+
+.dmc-boss-chat-card.dmc-boss-chat-defeated h4 {
+	color: #4a4a50;
+}
+
+.dmc-boss-chat-card p {
+	margin: 0.2rem 0;
+}
+
+.dmc-boss-chat-cleared {
+	font-size: 0.88em;
+	opacity: 0.9;
+}
+
+/* Escalating Multi-Stage Boss Special Effects */
+.dmc-boss-fx {
+	inset: 0;
+	opacity: 0;
+	overflow: hidden;
+	pointer-events: none;
+	position: fixed;
+	transition: opacity 220ms ease-out;
+	z-index: 10000;
+}
+
+.dmc-boss-fx.is-visible {
+	opacity: 1;
+}
+
+.dmc-boss-fx.is-fading {
+	opacity: 0;
+	transition: opacity 620ms ease-in;
+}
+
+.dmc-boss-fx-canvas {
+	inset: 0;
+	position: absolute;
+}
+
+.dmc-boss-fx-flash {
+	inset: 0;
+	opacity: 0;
+	position: absolute;
+}
+
+.dmc-boss-fx.is-visible.is-tier-1 .dmc-boss-fx-flash {
+	background: radial-gradient(circle at center, rgba(255, 110, 74, 0.32), rgba(160, 20, 20, 0.14) 55%, transparent 80%);
+	animation: dmc-boss-flash-1 650ms ease-out forwards;
+}
+
+.dmc-boss-fx.is-visible.is-tier-2 .dmc-boss-fx-flash {
+	background: radial-gradient(circle at center, rgba(255, 209, 102, 0.52), rgba(220, 42, 32, 0.34) 48%, rgba(80, 5, 5, 0.25) 85%);
+	animation: dmc-boss-flash-2 900ms ease-out forwards;
+}
+
+.dmc-boss-fx.is-visible.is-tier-3 .dmc-boss-fx-flash {
+	background: radial-gradient(circle at center, rgba(255, 255, 245, 0.9), rgba(255, 215, 110, 0.62) 42%, rgba(230, 90, 40, 0.22) 78%, transparent 100%);
+	animation: dmc-boss-flash-3 1300ms ease-out forwards;
+}
+
+.dmc-boss-fx-vignette {
+	inset: 0;
+	position: absolute;
+}
+
+.dmc-boss-fx.is-tier-1 .dmc-boss-fx-vignette {
+	box-shadow: inset 0 0 110px 30px rgba(130, 14, 14, 0.55);
+}
+
+.dmc-boss-fx.is-tier-2 .dmc-boss-fx-vignette {
+	box-shadow: inset 0 0 160px 55px rgba(175, 22, 16, 0.78), inset 0 0 40px 8px rgba(255, 180, 60, 0.35);
+	animation: dmc-boss-vignette-pulse 750ms ease-in-out infinite alternate;
+}
+
+.dmc-boss-fx.is-tier-3 .dmc-boss-fx-vignette {
+	box-shadow: inset 0 0 170px 45px rgba(255, 209, 102, 0.48), inset 0 0 80px 16px rgba(255, 248, 220, 0.35);
+}
+
+.dmc-boss-fx-rings {
+	height: 0;
+	position: absolute;
+	width: 0;
+}
+
+.dmc-boss-fx-ring {
+	border-radius: 50%;
+	height: 40px;
+	left: -20px;
+	opacity: 0;
+	position: absolute;
+	top: -20px;
+	transform: scale(0.2);
+	width: 40px;
+}
+
+.dmc-boss-fx.is-visible.is-tier-1 .dmc-boss-fx-ring-1 {
+	border: 3px solid rgba(255, 120, 75, 0.85);
+	box-shadow: 0 0 18px rgba(230, 57, 70, 0.7);
+	animation: dmc-boss-ring-expand-1 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.dmc-boss-fx.is-visible.is-tier-2 .dmc-boss-fx-ring-1 {
+	border: 4px solid rgba(255, 185, 70, 0.95);
+	box-shadow: 0 0 28px rgba(255, 80, 40, 0.85);
+	animation: dmc-boss-ring-expand-2 1050ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.dmc-boss-fx.is-visible.is-tier-2 .dmc-boss-fx-ring-2 {
+	border: 3px solid rgba(230, 40, 40, 0.9);
+	box-shadow: 0 0 24px rgba(255, 160, 40, 0.75);
+	animation: dmc-boss-ring-expand-2 1200ms cubic-bezier(0.16, 1, 0.3, 1) 180ms forwards;
+}
+
+.dmc-boss-fx.is-visible.is-tier-3 .dmc-boss-fx-ring-1 {
+	border: 5px solid rgba(255, 255, 240, 0.98);
+	box-shadow: 0 0 40px rgba(255, 215, 100, 0.95);
+	animation: dmc-boss-ring-expand-3 1300ms cubic-bezier(0.12, 0.95, 0.25, 1) forwards;
+}
+
+.dmc-boss-fx.is-visible.is-tier-3 .dmc-boss-fx-ring-2 {
+	border: 4px solid rgba(255, 210, 95, 0.92);
+	box-shadow: 0 0 32px rgba(255, 170, 60, 0.85);
+	animation: dmc-boss-ring-expand-3 1450ms cubic-bezier(0.12, 0.95, 0.25, 1) 160ms forwards;
+}
+
+.dmc-boss-fx.is-visible.is-tier-3 .dmc-boss-fx-ring-3 {
+	border: 3px solid rgba(255, 130, 70, 0.8);
+	box-shadow: 0 0 28px rgba(255, 230, 140, 0.75);
+	animation: dmc-boss-ring-expand-3 1600ms cubic-bezier(0.12, 0.95, 0.25, 1) 340ms forwards;
+}
+
+.dmc-boss-fx-banner {
+	align-items: center;
+	background: linear-gradient(90deg, transparent, rgba(28, 6, 8, 0.88) 18%, rgba(56, 10, 12, 0.92) 50%, rgba(28, 6, 8, 0.88) 82%, transparent);
+	border-bottom: 1px solid rgba(230, 180, 120, 0.45);
+	border-top: 1px solid rgba(230, 180, 120, 0.45);
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+	left: 50%;
+	max-width: 90vw;
+	min-width: min(560px, 85vw);
+	padding: 1.05rem 2.5rem;
+	position: absolute;
+	text-align: center;
+	top: 38%;
+	transform: translate(-50%, -50%) scale(0.92);
+	transition: transform 320ms cubic-bezier(0.18, 0.9, 0.28, 1);
+}
+
+.dmc-boss-fx.is-visible .dmc-boss-fx-banner {
+	transform: translate(-50%, -50%) scale(1);
+}
+
+.dmc-boss-fx.is-tier-2 .dmc-boss-fx-banner {
+	background: linear-gradient(90deg, transparent, rgba(46, 6, 6, 0.92) 15%, rgba(104, 14, 14, 0.96) 50%, rgba(46, 6, 6, 0.92) 85%, transparent);
+	border-color: rgba(255, 195, 95, 0.75);
+	box-shadow: 0 0 42px rgba(220, 45, 25, 0.5);
+	padding: 1.25rem 3rem;
+}
+
+.dmc-boss-fx.is-tier-3 .dmc-boss-fx-banner {
+	background: linear-gradient(90deg, transparent, rgba(32, 22, 8, 0.9) 14%, rgba(78, 52, 14, 0.95) 50%, rgba(32, 22, 8, 0.9) 86%, transparent);
+	border-bottom: 2px solid rgba(255, 232, 150, 0.9);
+	border-top: 2px solid rgba(255, 232, 150, 0.9);
+	box-shadow: 0 0 60px rgba(255, 210, 90, 0.55);
+	padding: 1.5rem 3.4rem;
+}
+
+.dmc-boss-fx-emblem {
+	color: #f4c686;
+	font-size: 1.45rem;
+	margin-bottom: 0.1rem;
+	text-shadow: 0 0 14px rgba(255, 175, 75, 0.7);
+}
+
+.dmc-boss-fx.is-tier-2 .dmc-boss-fx-emblem {
+	color: #ffd166;
+	font-size: 1.85rem;
+	text-shadow: 0 0 22px rgba(255, 110, 40, 0.9);
+}
+
+.dmc-boss-fx.is-tier-3 .dmc-boss-fx-emblem {
+	color: #fff6c2;
+	font-size: 2.3rem;
+	text-shadow: 0 0 28px rgba(255, 220, 100, 1);
+}
+
+.dmc-boss-fx-subtitle {
+	color: #f0be88;
+	font-size: 0.85rem;
+	font-weight: 700;
+	letter-spacing: 0.24em;
+	text-transform: uppercase;
+}
+
+.dmc-boss-fx.is-tier-2 .dmc-boss-fx-subtitle {
+	color: #ffd166;
+	font-size: 0.96rem;
+}
+
+.dmc-boss-fx.is-tier-3 .dmc-boss-fx-subtitle {
+	color: #fff0ad;
+	font-size: 1.05rem;
+}
+
+.dmc-boss-fx-title {
+	color: #fff6ee;
+	font-family: "Modesto Condensed", "Signika", serif;
+	font-size: 2.25rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	line-height: 1.05;
+	text-shadow: 0 2px 16px rgba(0, 0, 0, 0.85), 0 0 18px rgba(215, 55, 45, 0.55);
+	text-transform: uppercase;
+}
+
+.dmc-boss-fx.is-tier-2 .dmc-boss-fx-title {
+	font-size: 2.75rem;
+	text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9), 0 0 26px rgba(255, 95, 35, 0.85);
+}
+
+.dmc-boss-fx.is-tier-3 .dmc-boss-fx-title {
+	color: #fffdf2;
+	font-size: 3.1rem;
+	text-shadow: 0 2px 20px rgba(0, 0, 0, 0.9), 0 0 32px rgba(255, 215, 95, 0.95);
+}
+
+.dmc-boss-fx-tagline {
+	color: rgba(255, 224, 200, 0.88);
+	font-size: 0.85rem;
+	font-style: italic;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+
+.dmc-boss-fx.is-tier-3 .dmc-boss-fx-tagline {
+	color: #ffe28a;
+	font-size: 1.05rem;
+	font-style: normal;
+	font-weight: 700;
+	letter-spacing: 0.3em;
+}
+
+.dmc-boss-fx-pips {
+	display: flex;
+	gap: 0.6rem;
+	margin-top: 0.45rem;
+}
+
+.dmc-boss-fx-pip {
+	background: rgba(255, 255, 255, 0.14);
+	border: 1.5px solid rgba(240, 196, 130, 0.65);
+	border-radius: 50%;
+	height: 0.72rem;
+	width: 0.72rem;
+}
+
+.dmc-boss-fx-pip.is-shattered {
+	background: #c1121f;
+	border-color: #ff9f9f;
+	box-shadow: 0 0 10px rgba(230, 57, 70, 0.8);
+}
+
+.dmc-boss-fx.is-tier-3 .dmc-boss-fx-pip.is-shattered {
+	background: #ffd166;
+	border-color: #ffffff;
+	box-shadow: 0 0 14px rgba(255, 225, 115, 0.95);
+}
+
+.dmc-boss-fx-pip.is-active {
+	background: #ffd166;
+	border-color: #fff6d6;
+	box-shadow: 0 0 14px rgba(255, 209, 102, 0.95);
+	transform: scale(1.18);
+}
+
+.dmc-boss-fx-shake-1 {
+	animation: dmc-boss-shake-1 360ms ease-out;
+}
+
+.dmc-boss-fx-shake-2 {
+	animation: dmc-boss-shake-2 560ms ease-out;
+}
+
+.dmc-boss-fx-shake-3 {
+	animation: dmc-boss-shake-3 650ms ease-out;
+}
+
+@keyframes dmc-boss-flash-1 {
+	0% { opacity: 0.85; }
+	100% { opacity: 0; }
+}
+
+@keyframes dmc-boss-flash-2 {
+	0% { opacity: 0.95; }
+	35% { opacity: 0.45; }
+	100% { opacity: 0; }
+}
+
+@keyframes dmc-boss-flash-3 {
+	0% { opacity: 1; }
+	30% { opacity: 0.72; }
+	100% { opacity: 0; }
+}
+
+@keyframes dmc-boss-vignette-pulse {
+	from { opacity: 0.78; }
+	to { opacity: 1; }
+}
+
+@keyframes dmc-boss-ring-expand-1 {
+	0% { opacity: 0.95; transform: scale(0.3); }
+	100% { opacity: 0; transform: scale(14); }
+}
+
+@keyframes dmc-boss-ring-expand-2 {
+	0% { opacity: 1; transform: scale(0.25); }
+	100% { opacity: 0; transform: scale(22); }
+}
+
+@keyframes dmc-boss-ring-expand-3 {
+	0% { opacity: 1; transform: scale(0.2); }
+	100% { opacity: 0; transform: scale(30); }
+}
+
+@keyframes dmc-boss-shake-1 {
+	0%, 100% { transform: translate(0, 0); }
+	20% { transform: translate(-4px, 2px); }
+	40% { transform: translate(4px, -2px); }
+	60% { transform: translate(-2px, 2px); }
+	80% { transform: translate(2px, -1px); }
+}
+
+@keyframes dmc-boss-shake-2 {
+	0%, 100% { transform: translate(0, 0); }
+	15% { transform: translate(-9px, 5px); }
+	30% { transform: translate(8px, -6px); }
+	45% { transform: translate(-7px, -4px); }
+	60% { transform: translate(6px, 5px); }
+	75% { transform: translate(-4px, 2px); }
+	90% { transform: translate(3px, -2px); }
+}
+
+@keyframes dmc-boss-shake-3 {
+	0%, 100% { transform: translate(0, 0); }
+	12% { transform: translate(-12px, 7px); }
+	24% { transform: translate(11px, -8px); }
+	36% { transform: translate(-10px, -6px); }
+	48% { transform: translate(9px, 7px); }
+	60% { transform: translate(-6px, 4px); }
+	74% { transform: translate(5px, -3px); }
+	88% { transform: translate(-2px, 2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dmc-boss-fx-shake-1,
+	.dmc-boss-fx-shake-2,
+	.dmc-boss-fx-shake-3 {
+		animation: none !important;
+	}
+}

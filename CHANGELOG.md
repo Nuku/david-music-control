@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.172] - 2026-12-14
+
+### Added
+
+- **Multi-Stage Bosses** (optional GM world toggle, off by default) lets GMs convert PF2e/SF2e monsters at least +2 levels above the party average into 3-stage Bosses from their sheet. Bosses have 50% max HP per stage; dropping to 0 HP on stages 1 and 2 snaps HP back to full, clears PC-originated negative effects/conditions and `prone`/`wounded`/`dying`, notes the drop, and plays an escalating synchronized special effect across all clients until all 3 stages are completed.
+- In the final stage (Stage 3), the Boss becomes **Desperate**: -2 to AC and all saving throws, and +1 to attack rolls, spell/class DCs, and inline monster power DCs.
+
 ## [2.5.171] - 2026-12-05
 
 ### Added

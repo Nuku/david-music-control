@@ -277,6 +277,14 @@ const settings = {
 		type: Boolean,
 		default: false,
 	},
+	enableBossStages: {
+		name: 'Enable Multi-Stage Bosses',
+		hint: 'Allows the GM to make monsters at least 2 levels above the party average into a 3-stage Boss on their sheet (50% max HP per stage; dropping to 0 HP restores full HP, clears PC-originated negative effects and prone/wounded/dying, and advances through 3 stages before defeat).',
+		scope: 'world',
+		config: true,
+		type: Boolean,
+		default: false,
+	},
 	enablePartyStashMerchant: {
 		name: 'Enable Item Piles Party Stash Merchant',
 		hint: 'Adds a Use Party Stash button inside Item Piles merchant windows so purchases and sales use the party actor.',
@@ -635,7 +643,7 @@ Hooks.on('renderSettingsConfig', (_app, html) => {
 	root.querySelectorAll('.cmm-transfer-row').forEach((row) => row.remove());
 	if (!isPf2Family) {
 		for (const key of [
-			'traitMusicMenu', 'enableCreatureAmbience', 'enableCultSystem', 'enableFullRest',
+			'traitMusicMenu', 'enableCreatureAmbience', 'enableCultSystem', 'enableFullRest', 'enableBossStages',
 			'enablePartyStashMerchant', 'enableAtWillRecharge', 'enableUntypedRollRetyping',
 			'enableHalfDamageButton', 'autoApplyDamage', 'autoRollToolbeltSaves',
 			'creatureAmbienceDebug', 'creatureAmbienceForceLocalDebug', 'fireGlows',
@@ -663,7 +671,7 @@ Hooks.on('renderSettingsConfig', (_app, html) => {
 		...(isPf2Family ? [{
 			title: 'PF2e / SF2e Tools',
 			description: 'Optional PF2e and SF2e utilities for party management, chat workflows, and creature presentation.',
-			keys: ['dragonColorRandomization', 'enableCultSystem', 'enableFullRest', 'enablePartyStashMerchant', 'enableAtWillRecharge', 'enableUntypedRollRetyping', 'enableHalfDamageButton', 'autoApplyDamage', 'autoRollToolbeltSaves', 'creatureAmbienceDebug', 'creatureAmbienceForceLocalDebug'],
+			keys: ['dragonColorRandomization', 'enableBossStages', 'enableCultSystem', 'enableFullRest', 'enablePartyStashMerchant', 'enableAtWillRecharge', 'enableUntypedRollRetyping', 'enableHalfDamageButton', 'autoApplyDamage', 'autoRollToolbeltSaves', 'creatureAmbienceDebug', 'creatureAmbienceForceLocalDebug'],
 			gmOnlyKeys: ['autoApplyDamage', 'autoRollToolbeltSaves'],
 		}] : []),
 		{
