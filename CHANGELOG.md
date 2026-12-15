@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.173] - 2026-12-14
+
+### Fixed
+
+- **Multi-Stage Bosses** now places the Boss status bar directly beneath the sheet's `.window-header` so it spans full width instead of pushing the NPC sheet's columns to the right.
+
 ## [2.5.172] - 2026-12-14
 
 ### Added

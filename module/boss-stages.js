@@ -1019,7 +1019,8 @@ function injectBossSheetControls(app, html) {
 	const root = html instanceof HTMLElement ? html : html?.[0];
 	if (!actor || actor.type !== 'npc' || !root?.querySelector) return;
 
-	root.querySelectorAll('.dmc-boss-bar').forEach((node) => node.remove());
+	const windowRoot = root.closest?.('.window-app, .application') ?? root;
+	windowRoot.querySelectorAll('.dmc-boss-bar').forEach((node) => node.remove());
 
 	if (!game.user?.isGM || !isFeatureEnabled()) return;
 
@@ -1070,10 +1071,17 @@ function injectBossSheetControls(app, html) {
 		});
 	}
 
-	const container = root.querySelector('.window-content')
-		?? root.querySelector('form')
-		?? root;
-	container.prepend(bar);
+	// Place directly after .window-header inside the outer vertical-flex window
+	// so it spans full width and never disrupts PF2e's multi-column .window-content.
+	const windowHeader = windowRoot.querySelector('.window-header');
+	if (windowHeader?.parentElement) {
+		windowHeader.after(bar);
+	} else {
+		const container = root.querySelector('.sheet-body')
+			?? root.querySelector('form')
+			?? root;
+		container.prepend(bar);
+	}
 	applyDesperateSheetDCs(actor, root);
 }
 

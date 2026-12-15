@@ -1008,16 +1008,18 @@
 
 .dmc-boss-bar {
 	align-items: center;
-	background: linear-gradient(90deg, rgba(48, 10, 10, 0.94), rgba(92, 18, 18, 0.92));
-	border: 1px solid rgba(215, 179, 139, 0.45);
-	border-radius: 5px;
+	background: linear-gradient(90deg, rgba(48, 10, 10, 0.96), rgba(92, 18, 18, 0.94));
+	border-bottom: 1px solid rgba(215, 179, 139, 0.45);
+	box-sizing: border-box;
 	color: #f6e7dc;
 	display: flex;
 	flex: 0 0 auto;
 	gap: 0.6rem;
+	grid-column: 1 / -1;
 	justify-content: space-between;
-	margin: 0.3rem 0.4rem;
-	padding: 0.35rem 0.65rem;
+	margin: 0;
+	padding: 0.35rem 0.7rem;
+	width: 100%;
 }
 
 .dmc-boss-bar.is-eligible {
