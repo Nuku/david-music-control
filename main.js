@@ -13,6 +13,7 @@ import './module/party-stash.js';
 import './module/player-preferences.js';
 import './module/at-will-recharge.js';
 import './module/fire-glows.js';
+import './module/save-crit-downgrade.js';
 import './module/chat-roll-type.js';
 import './module/taunt.js';
 import './module/pacifying.js';

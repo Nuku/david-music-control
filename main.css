@@ -1465,3 +1465,22 @@
 		animation: none !important;
 	}
 }
+
+/* Save Crit Success Downgrade / Quarter Damage */
+.pf2e-toolbelt-target-damage .damage-application button.dmc-quarter-damage-button {
+	position: relative;
+}
+
+.pf2e-toolbelt-target-damage .damage-application button.dmc-quarter-damage-button .dmc-quarter-badge {
+	font-size: 0.75em;
+	font-weight: 700;
+	line-height: 1;
+	margin-left: 2px;
+}
+
+.dmc-save-downgrade-note {
+	font-size: 0.85em;
+	font-style: italic;
+	margin: 4px 0 0;
+	opacity: 0.9;
+}

@@ -346,6 +346,14 @@ const settings = {
 		},
 		default: 'none',
 	},
+	downgradeSaveCritUpgrades: {
+		name: 'Downgrade Feature Save Crit Successes',
+		hint: 'Downgrade PF2e/SF2e class feature and feat save upgrades (Success to Critical Success) back to Success while keeping natural Critical Successes. On PF2e Toolbelt basic damage saves, downgraded successes take quarter (0.25x) damage.',
+		scope: 'world',
+		config: true,
+		type: Boolean,
+		default: false,
+	},
 	creatureAmbienceDebug: {
 		name: 'Creature Ambience Debug Logging',
 		hint: 'Log creature ambience scheduling, pathfinding, and per-user playback decisions to the browser console.',
@@ -645,7 +653,7 @@ Hooks.on('renderSettingsConfig', (_app, html) => {
 		for (const key of [
 			'traitMusicMenu', 'enableCreatureAmbience', 'enableCultSystem', 'enableFullRest', 'enableBossStages',
 			'enablePartyStashMerchant', 'enableAtWillRecharge', 'enableUntypedRollRetyping',
-			'enableHalfDamageButton', 'autoApplyDamage', 'autoRollToolbeltSaves',
+			'enableHalfDamageButton', 'autoApplyDamage', 'autoRollToolbeltSaves', 'downgradeSaveCritUpgrades',
 			'creatureAmbienceDebug', 'creatureAmbienceForceLocalDebug', 'fireGlows',
 			'useDetectedTokenImage', 'detectedTokenImageMenu', 'randomlyLockedDoors',
 			'randomlyLockedDoorsChance', 'randomlyTrappedDoorsChance', 'enableVillainPoints', 'villainPointHeroPointRate',
@@ -671,8 +679,8 @@ Hooks.on('renderSettingsConfig', (_app, html) => {
 		...(isPf2Family ? [{
 			title: 'PF2e / SF2e Tools',
 			description: 'Optional PF2e and SF2e utilities for party management, chat workflows, and creature presentation.',
-			keys: ['dragonColorRandomization', 'enableBossStages', 'enableCultSystem', 'enableFullRest', 'enablePartyStashMerchant', 'enableAtWillRecharge', 'enableUntypedRollRetyping', 'enableHalfDamageButton', 'autoApplyDamage', 'autoRollToolbeltSaves', 'creatureAmbienceDebug', 'creatureAmbienceForceLocalDebug'],
-			gmOnlyKeys: ['autoApplyDamage', 'autoRollToolbeltSaves'],
+			keys: ['dragonColorRandomization', 'enableBossStages', 'enableCultSystem', 'enableFullRest', 'enablePartyStashMerchant', 'enableAtWillRecharge', 'enableUntypedRollRetyping', 'enableHalfDamageButton', 'autoApplyDamage', 'autoRollToolbeltSaves', 'downgradeSaveCritUpgrades', 'creatureAmbienceDebug', 'creatureAmbienceForceLocalDebug'],
+			gmOnlyKeys: ['autoApplyDamage', 'autoRollToolbeltSaves', 'downgradeSaveCritUpgrades'],
 		}] : []),
 		{
 			title: 'Vision',

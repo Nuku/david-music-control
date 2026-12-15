@@ -655,7 +655,7 @@ function getOutcomeAutoApplyButton(section) {
 		case 'failure':
 			return getDamageButtonByMultiplier(section, 1);
 		case 'success':
-			return getDamageButtonByMultiplier(section, 0.5);
+			return getDamageButtonByMultiplier(section, 0.25) ?? getDamageButtonByMultiplier(section, 0.5);
 		case 'criticalSuccess':
 			return null;
 		default:
@@ -746,6 +746,7 @@ async function getAutoApplyDamageButtons(message, root, mode) {
 	const targetSections = await waitForTargetDamageApplications(root);
 	if (targetSections.length > 0) {
 		if (!(await waitForToolbeltTargetSaves(root))) return [];
+		globalThis.__dmcApplyQuarterDamageButtons?.(message, root);
 		const forceHalf = isForcedHalfDamageMessage(message);
 		const useOutcomeButtons = shouldUseOutcomeBasedAutoApply(root, targetSections);
 		const buttons = [];

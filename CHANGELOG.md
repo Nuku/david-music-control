@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.174] - 2026-12-15
+
+### Added
+
+- **Downgrade Feature Save Crit Successes** (optional GM-only world setting for PF2e/SF2e, off by default) downgrades class feature and feat saving throw upgrades (`Success` → `Critical Success`) back to `Success` while preserving natural Critical Successes (DC + 10 or natural 20 on a raw Success) and `Critical Failure` → `Failure` upgrades.
+- On **PF2e Toolbelt** basic damage saves, downgraded successes retarget the target row's Half button to **Quarter Damage (`0.25×`)** (and work with PF2 Director's automatic damage application).
+- Downgrades are applied ahead of downstream automation hooks (such as **Trigger Engine**) so `rollMessage` and reroll listeners receive the `Success` outcome.
+
 ## [2.5.173] - 2026-12-14
 
 ### Fixed
