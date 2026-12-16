@@ -299,24 +299,24 @@ function downgradeStandaloneSaveFlavor(flavor, adjustmentLabel, isBasic) {
 }
 
 function handleStandaloneSavePreCreate(message) {
-	if (!isFeatureEnabled()) return false;
+	if (!isFeatureEnabled()) return;
 
 	const systemId = getSystemId();
 	const context = message?.flags?.[systemId]?.context;
-	if (!context || context.type !== 'saving-throw') return false;
-	if (context.unadjustedOutcome !== 'success' || context.outcome !== 'criticalSuccess') return false;
+	if (!context || context.type !== 'saving-throw') return;
+	if (context.unadjustedOutcome !== 'success' || context.outcome !== 'criticalSuccess') return;
 
 	const adjustment = getSuccessUpgradeAdjustment(context.dosAdjustments);
-	if (!adjustment) return false;
+	if (!adjustment) return;
 
 	const source = typeof message.toObject === 'function' ? message.toObject() : null;
-	if (!source) return false;
+	if (!source) return;
 
 	const nextFlags = foundry.utils?.deepClone
 		? foundry.utils.deepClone(source.flags ?? {})
 		: structuredClone(source.flags ?? {});
 	const nextContext = nextFlags?.[systemId]?.context;
-	if (!nextContext) return false;
+	if (!nextContext) return;
 
 	nextContext.outcome = 'success';
 	nextFlags[MODULE_ID] = {
@@ -360,7 +360,6 @@ function handleStandaloneSavePreCreate(message) {
 	}
 
 	message.updateSource?.(updateData);
-	return true;
 }
 
 function downgradeRollDegreeOptions(roll) {

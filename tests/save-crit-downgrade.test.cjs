@@ -378,7 +378,8 @@ test('Standalone saving throw preCreateChatMessage downgrades feature Crit Succe
 		},
 	};
 
-	preCreate(upgradedMessage);
+	const preCreateReturn = preCreate(upgradedMessage);
+	assert.notEqual(preCreateReturn, false);
 	assert.ok(updatedPayload);
 	assert.equal(updatedPayload.flags.pf2e.context.outcome, 'success');
 	assert.equal(JSON.parse(updatedPayload.rolls[0]).options.degreeOfSuccess, 2);
@@ -400,8 +401,13 @@ test('Standalone saving throw preCreateChatMessage downgrades feature Crit Succe
 		toObject() { return {}; },
 		updateSource() { natCritUpdated = true; },
 	};
-	preCreate(natCritMessage);
+	assert.notEqual(preCreate(natCritMessage), false);
 	assert.equal(natCritUpdated, false);
+
+	// Non-save messages (e.g. monster abilities) and disabled setting must never return false to preCreateChatMessage
+	assert.notEqual(preCreate({ flags: { pf2e: { origin: { type: 'action' } } } }), false);
+	const disabled = loadSaveCritDowngrade({ systemId: 'pf2e', enabled: false });
+	assert.notEqual(disabled.hooks.get('preCreateChatMessage')({ flags: {} }), false);
 });
 
 test('Setting is a no-op when disabled or on dnd5e', () => {

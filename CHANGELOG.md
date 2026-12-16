@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.175] - 2026-12-15
+
+### Fixed
+
+- **Downgrade Feature Save Crit Successes** no longer returns `false` from `preCreateChatMessage`, which could prevent non-saving-throw chat messages (such as monster abilities) from being created.
+
 ## [2.5.174] - 2026-12-15
 
 ### Added
