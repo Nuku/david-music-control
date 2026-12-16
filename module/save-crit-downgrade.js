@@ -105,11 +105,9 @@ function isDowngradedSuccessSave(save) {
 	return Boolean(getSuccessUpgradeAdjustment(save.dosAdjustments));
 }
 
-function buildDowngradeNoteText(label, isBasic) {
+function buildDowngradeNoteText(label, _isBasic) {
 	const sourceLabel = label ? `${label} downgraded` : 'Save upgrade downgraded';
-	return isBasic
-		? `${sourceLabel}: Success outcome applies (quarter damage on basic save).`
-		: `${sourceLabel}: Success outcome applies instead of Critical Success.`;
+	return `${sourceLabel}: Success outcome applies (quarter damage if damaging).`;
 }
 
 function appendDowngradeRollNote(notes, statistic, label, isBasic) {
@@ -239,7 +237,7 @@ export function applyQuarterDamageButtonsToRoot(message, root) {
 	let updatedCount = 0;
 	for (const section of sections) {
 		const entry = getToolbeltTargetSaveEntry(message, section.dataset?.targetUuid);
-		if (!entry?.basic || !isDowngradedSuccessSave(entry.save)) continue;
+		if (!entry || !isDowngradedSuccessSave(entry.save)) continue;
 
 		const button = section.querySelector(
 			'button[data-action="target-applyDamage"][data-multiplier="0.25"], '
@@ -265,11 +263,11 @@ function observeToolbeltDamageRows(message, root) {
 
 	const variants = getToolbeltSaveVariants(message);
 	if (!variants) return;
-	const hasDowngradedBasicSave = Object.values(variants).some((variant) => {
-		if (!variant?.basic || !variant?.saves) return false;
+	const hasDowngradedSave = Object.values(variants).some((variant) => {
+		if (!variant?.saves) return false;
 		return Object.values(variant.saves).some((save) => isDowngradedSuccessSave(save));
 	});
-	if (!hasDowngradedBasicSave) return;
+	if (!hasDowngradedSave) return;
 
 	const observer = new MutationObserver(() => {
 		if (applyQuarterDamageButtonsToRoot(message, root) > 0) {
@@ -428,6 +426,12 @@ registerFirstHook('pf2e-toolbelt.rerollSave', handleToolbeltRerollSave);
 registerFirstHook('preCreateChatMessage', handleStandaloneSavePreCreate);
 
 Hooks.on('renderChatMessage', (message, html) => {
+	const root = html instanceof HTMLElement ? html : html?.[0];
+	if (!root) return;
+	observeToolbeltDamageRows(message, root);
+});
+
+Hooks.on('renderChatMessageHTML', (message, html) => {
 	const root = html instanceof HTMLElement ? html : html?.[0];
 	if (!root) return;
 	observeToolbeltDamageRows(message, root);

@@ -245,7 +245,7 @@ test('Toolbelt rerollSave computes unadjustedOutcome and downgrades feature Succ
 	assert.equal(data.unadjustedOutcome, 'success');
 	assert.equal(data.success, 'success');
 	assert.equal(rollMessageData.context.outcome, 'success');
-	assert.match(data.notes[0].text, /Resolve downgraded.*Success outcome applies instead of Critical Success/i);
+	assert.match(data.notes[0].text, /Resolve downgraded.*Success outcome applies/i);
 });
 
 test('Toolbelt rerollSave preserves natural Critical Success on reroll', () => {
@@ -345,6 +345,38 @@ test('applyQuarterDamageButtonsToRoot converts 0.5 button to 0.25 only for downg
 	// Idempotent re-run
 	assert.equal(context.applyQuarterDamageButtonsToRoot(message, root), 1);
 	assert.equal(downgradedRow.halfBtn.dataset.multiplier, '0.25');
+
+	// Non-basic damaging saves (e.g. Tortured Gaze DC 32 Will) also convert Half -> Quarter
+	const nonBasicRow = makeRow('tokNonBasic');
+	const nonBasicWrapper = new FakeElement('div', { classes: ['pf2e-toolbelt-target-damage'] });
+	nonBasicWrapper.appendChild(nonBasicRow.section);
+	const nonBasicRoot = new FakeElement('div');
+	nonBasicRoot.appendChild(nonBasicWrapper);
+	const nonBasicMessage = {
+		flags: {
+			'pf2e-toolbelt': {
+				targetHelper: {
+					saveVariants: {
+						null: {
+							basic: false,
+							dc: 32,
+							statistic: 'will',
+							saves: {
+								tokNonBasic: {
+									unadjustedOutcome: 'success',
+									success: 'success',
+									dosAdjustments: { success: { label: 'Divine Will', amount: 1 } },
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	};
+	assert.equal(context.applyQuarterDamageButtonsToRoot(nonBasicMessage, nonBasicRoot), 1);
+	assert.equal(nonBasicRow.halfBtn.dataset.multiplier, '0.25');
+	assert.equal(nonBasicRow.label.textContent, 'Quarter');
 });
 
 test('Standalone saving throw preCreateChatMessage downgrades feature Crit Success and preserves natural Crit Success', () => {

@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.176] - 2026-12-15
+
+### Fixed
+
+- **Downgrade Feature Save Crit Successes** now converts the PF2e Toolbelt Half damage button to **Quarter (`0.25×`)** on both basic and non-basic damaging save cards, and also hooks `renderChatMessageHTML` for Foundry V13/V14 compatibility.
+
 ## [2.5.175] - 2026-12-15
 
 ### Fixed
