@@ -358,7 +358,11 @@ export function getTokenMusic(token) {
 Hooks.once('setup', () => {
 	if (game.user.isGM) {
 		Hooks.on('updateActor', resourceTracker);
-		Hooks.on('updateToken', (token) => resourceTracker(token.actor));
+		Hooks.on('updateToken', (token, changes) => {
+			if (!token?.actor) return;
+			if (!changes || (!changes.delta && !changes.actorData && !changes.bar1 && !changes.bar2 && !changes.flags)) return;
+			resourceTracker(token.actor);
+		});
 	}
 });
 Hooks.on('getHeaderControlsTokenApplication', getTokenHeaderButtons);

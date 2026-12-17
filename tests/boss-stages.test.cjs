@@ -87,7 +87,7 @@ function createActor({
 		},
 		async deleteEmbeddedDocuments(docName, ids) {
 			if (docName === 'Item') {
-				this.items = this.items.filter((item) => !ids.includes(item.id));
+				this.items = this.items.filter((item) => !ids.includes(item.id) && !(item.isLocked && ids.includes(item.grantedBy?.id)));
 			} else if (docName === 'ActiveEffect') {
 				this.effects = this.effects.filter((effect) => !ids.includes(effect.id));
 			}
@@ -171,11 +171,31 @@ function setup({
 
 	const fromUuidSync = (uuid) => actors.find((a) => a.uuid === uuid) ?? null;
 
+	const timers = [];
+	let nextTimerId = 1;
+	const scheduledTimers = new Map();
+	const mockSetTimeout = (fn, delay) => {
+		const id = nextTimerId++;
+		const entry = { id, fn, delay, cleared: false, ran: false };
+		timers.push(entry);
+		scheduledTimers.set(id, entry);
+		return id;
+	};
+	const mockClearTimeout = (id) => {
+		const entry = scheduledTimers.get(id);
+		if (entry) {
+			entry.cleared = true;
+			scheduledTimers.delete(id);
+		}
+	};
+
 	const context = vm.createContext({
 		game,
 		ui,
 		ChatMessage,
 		fromUuidSync,
+		setTimeout: mockSetTimeout,
+		clearTimeout: mockClearTimeout,
 		console: { error: assert.fail, warn: () => {}, log: () => {} },
 		Hooks: {
 			on(name, fn) {
@@ -203,6 +223,18 @@ function setup({
 		notifications,
 		socketEmissions,
 		socketHandlers,
+		timers,
+		flushTimers: async () => {
+			const pending = [...scheduledTimers.values()];
+			for (const entry of pending) {
+				if (entry.cleared || entry.ran) continue;
+				entry.ran = true;
+				scheduledTimers.delete(entry.id);
+				entry.fn();
+			}
+			await new Promise((resolve) => setImmediate(resolve));
+			await new Promise((resolve) => setImmediate(resolve));
+		},
 		setEnabled: (value) => { enabled = value; },
 		emitUpdateActor: async (actor, changes, options = {}) => {
 			for (const fn of hooks.get('updateActor') ?? []) {
@@ -486,4 +518,174 @@ test('disabled setting and non-active GM do not trigger boss activation or trans
 	// Inactive GM should not snap HP or advance stage
 	assert.equal(boss.system.attributes.hp.value, 0);
 	assert.equal(inactiveGmEnv.api.getBossState(boss).stage, 1);
+});
+
+test('entering a new boss stage removes all persistent damage conditions regardless of slug variant or origin', async () => {
+	const env = setup({ partyLevels: [5, 5, 5, 5] });
+	const allyNpc = createActor({ id: 'ally-2', name: 'Flame Acolyte', type: 'npc', level: 5, alliance: 'opposition' });
+	env.actors.push(allyNpc);
+
+	const boss = createActor({ id: 'persist-boss', name: 'Ash Titan', level: 8, maxHp: 160, currentHp: 160 });
+	env.actors.push(boss);
+
+	await env.api.makeBoss(boss);
+
+	const grantEffect = { id: 'eff-burn', name: 'Alchemical Fire', type: 'effect' };
+	boss.items.push(
+		// Standard persistent damage with damage-type slug & non-PC origin
+		{
+			id: 'pd-fire',
+			name: 'Persistent Fire Damage',
+			type: 'condition',
+			slug: 'persistent-damage-fire',
+			system: { slug: 'persistent-damage', persistent: { formula: '2d6', damageType: 'fire', dc: 15 } },
+			origin: allyNpc,
+		},
+		// Persistent bleed with self origin
+		{
+			id: 'pd-bleed',
+			name: 'Persistent Bleed Damage',
+			type: 'condition',
+			slug: 'persistent-damage',
+			system: { persistent: { formula: '1d8', damageType: 'bleed', dc: 15 } },
+			origin: boss,
+		},
+		// Locked persistent damage backed by an effect item
+		grantEffect,
+		{
+			id: 'pd-locked',
+			name: 'Persistent Acid Damage',
+			type: 'condition',
+			slug: 'persistent-damage-acid',
+			isLocked: true,
+			grantedBy: grantEffect,
+			system: { persistent: { formula: '1d6', damageType: 'acid', dc: 15 } },
+		},
+		// Non-persistent self buff & locked passive should stay
+		{ id: 'eff-self', name: 'Molten Armor', type: 'effect', origin: boss },
+		{ id: 'cond-locked-passive', name: 'Innate Clumsy', type: 'condition', slug: 'clumsy', isLocked: true },
+	);
+
+	boss.system.attributes.hp.value = 0;
+	await env.emitUpdateActor(boss, { system: { attributes: { hp: { value: 0 } } } });
+
+	assert.equal(env.api.getBossState(boss).stage, 2);
+	assert.deepEqual(boss.items.map((i) => i.id), ['eff-self', 'cond-locked-passive']);
+});
+
+test('entering stage 2 and stage 3 waits 500ms then strips Prone, Dying, Wounded, and Dead', async () => {
+	const env = setup({ partyLevels: [5, 5, 5, 5] });
+	const boss = createActor({ id: 'delayed-boss', name: 'Dread Lich', level: 9, maxHp: 200, currentHp: 200 });
+	boss.statuses = new Set();
+	boss.isDead = false;
+	const toggledStatuses = [];
+	boss.toggleStatusEffect = async (status, options) => {
+		toggledStatuses.push({ status, options });
+		if (options?.active === false) {
+			boss.statuses.delete(status);
+			if (status === 'dead') boss.isDead = false;
+			boss.effects = boss.effects.filter((e) => !e.statuses?.has?.(status));
+		}
+	};
+
+	// Simulate PF2e auto-adding Wounded when Dying is deleted
+	const origDelete = boss.deleteEmbeddedDocuments.bind(boss);
+	boss.deleteEmbeddedDocuments = async (docName, ids) => {
+		const hadDying = docName === 'Item' && boss.items.some((i) => ids.includes(i.id) && i.slug === 'dying');
+		const result = await origDelete(docName, ids);
+		if (hadDying && !boss.items.some((i) => i.slug === 'wounded')) {
+			boss.items.push({ id: 'auto-wounded', name: 'Wounded 1', type: 'condition', slug: 'wounded' });
+		}
+		return result;
+	};
+
+	env.actors.push(boss);
+
+	const combatant = {
+		actor: boss,
+		defeated: false,
+		async update(changes) {
+			Object.assign(this, changes);
+		},
+	};
+	env.combat.combatants.push(combatant);
+
+	await env.api.makeBoss(boss);
+
+	// Stage 1 -> Stage 2
+	boss.system.attributes.hp.value = 0;
+	await env.emitUpdateActor(boss, { system: { attributes: { hp: { value: 0 } } } });
+	assert.equal(env.api.getBossState(boss).stage, 2);
+
+	const stage2Timer = env.timers.at(-1);
+	assert.ok(stage2Timer, 'Should schedule a post-transition cleanup timer for stage 2');
+	assert.equal(stage2Timer.delay, 500);
+
+	// Simulate Foundry/PF2e applying 0-HP effects asynchronously right after hitting 0 HP
+	boss.items.push(
+		{ id: 'late-prone', name: 'Prone', type: 'condition', slug: 'prone' },
+		{ id: 'late-dying', name: 'Dying 1', type: 'condition', slug: 'dying' },
+		{ id: 'late-wounded', name: 'Wounded 1', type: 'condition', slug: 'wounded' },
+		{ id: 'keep-quickened', name: 'Quickened', type: 'condition', slug: 'quickened' },
+	);
+	boss.statuses.add('dead');
+	boss.isDead = true;
+	boss.effects.push(
+		{ id: 'late-ae-dead', name: 'Dead', statuses: new Set(['dead']) },
+		{ id: 'late-ae-prone', flags: { core: { statusId: 'prone' } } },
+		{ id: 'keep-ae-aura', statuses: new Set(['aura']) },
+	);
+	combatant.defeated = true;
+
+	// Flush the 500ms delayed cleanup
+	await env.flushTimers();
+
+	assert.deepEqual(boss.items.map((i) => i.id), ['keep-quickened']);
+	assert.deepEqual(boss.effects.map((e) => e.id), ['keep-ae-aura']);
+	assert.equal(boss.statuses.has('dead'), false);
+	assert.equal(boss.isDead, false);
+	assert.equal(combatant.defeated, false);
+	assert.ok(toggledStatuses.some((call) => call.status === 'dead' && call.options?.active === false));
+
+	// Stage 2 -> Stage 3 (Final Stage)
+	boss.system.attributes.hp.value = 0;
+	await env.emitUpdateActor(boss, { system: { attributes: { hp: { value: 0 } } } });
+	assert.equal(env.api.getBossState(boss).stage, 3);
+
+	const stage3Timer = env.timers.at(-1);
+	assert.ok(stage3Timer && stage3Timer !== stage2Timer, 'Should schedule a post-transition cleanup timer for stage 3');
+	assert.equal(stage3Timer.delay, 500);
+
+	// Simulate late 0-HP effects on entering stage 3
+	boss.items.push(
+		{ id: 's3-prone', name: 'Prone', type: 'condition', slug: 'prone' },
+		{ id: 's3-dying', name: 'Dying 2', type: 'condition', slug: 'dying' },
+	);
+	boss.statuses.add('dead');
+	boss.isDead = true;
+	boss.effects.push({ id: 's3-ae-dead', name: 'Dead', statuses: new Set(['dead']) });
+	combatant.defeated = true;
+
+	await env.flushTimers();
+
+	// Desperate effect and keep-quickened remain; Prone, Dying, auto-Wounded, and Dead are all gone
+	assert.equal(boss.items.some((i) => ['prone', 'dying', 'wounded', 'dead'].includes(i.slug)), false);
+	assert.equal(boss.items.some((i) => i.flags?.[MODULE_ID]?.bossDesperation === true), true);
+	assert.deepEqual(boss.effects.map((e) => e.id), ['keep-ae-aura']);
+	assert.equal(boss.statuses.has('dead'), false);
+	assert.equal(combatant.defeated, false);
+
+	// Stage 3 -> Defeated: should NOT schedule cleanup and should keep Dead/defeated intact
+	const timersBeforeDefeat = env.timers.length;
+	boss.system.attributes.hp.value = 0;
+	boss.statuses.add('dead');
+	boss.effects.push({ id: 'final-dead', name: 'Dead', statuses: new Set(['dead']) });
+	combatant.defeated = true;
+	await env.emitUpdateActor(boss, { system: { attributes: { hp: { value: 0 } } } });
+
+	assert.equal(env.api.getBossState(boss).defeated, true);
+	assert.equal(env.timers.length, timersBeforeDefeat);
+	await env.flushTimers();
+	assert.equal(combatant.defeated, true);
+	assert.equal(boss.statuses.has('dead'), true);
 });

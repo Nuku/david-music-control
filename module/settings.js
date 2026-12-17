@@ -582,7 +582,9 @@ function findSettingsRow(root, key) {
 }
 
 function refreshDetectedTokenImages() {
-	for (const token of canvas?.tokens?.placeables ?? []) token.render?.(canvas.app?.renderer ?? canvas.renderer);
+	for (const token of canvas?.tokens?.placeables ?? []) {
+		token.renderFlags?.set?.({ refreshVisibility: true });
+	}
 }
 
 function createSection(title, description = '') {

@@ -1183,25 +1183,30 @@ function startCredits(
   document.getElementById("ec-stop-btn")?.addEventListener("click", () => apiToggle());
 
   const inner = document.getElementById("ec-inner");
-  const topOffset = window.innerHeight + 40;
+  let topOffset = window.innerHeight + 40;
+  let cycleDistance = topOffset + (inner?.offsetHeight ?? 0) + 40;
   const pixelsPerMs = SCROLL_SPEED / 16.6666666667;
 
-  function getScrollPosition(el) {
+  const updateScrollMetrics = () => {
+    topOffset = window.innerHeight + 40;
+    cycleDistance = topOffset + (inner?.offsetHeight ?? 0) + 40;
+  };
+  window.addEventListener("resize", updateScrollMetrics);
+  overlay._ecCleanupResize = () => window.removeEventListener("resize", updateScrollMetrics);
+
+  function getScrollPosition() {
     const elapsed = Math.max(0, Date.now() - startedAt);
     const travel = elapsed * pixelsPerMs;
-    const cycleDistance = topOffset + el.offsetHeight + 40;
-    return topOffset - (travel % cycleDistance);
+    return topOffset - (travel % Math.max(1, cycleDistance));
   }
 
-  posY = getScrollPosition(inner);
+  posY = getScrollPosition();
   inner.style.transform = `translateX(-50%) translateY(${posY}px)`;
 
   function tick() {
-    if (!creditsActive) return;
-    const el = document.getElementById("ec-inner");
-    if (!el) return;
-    posY = getScrollPosition(el);
-    el.style.transform = `translateX(-50%) translateY(${posY}px)`;
+    if (!creditsActive || !inner.isConnected) return;
+    posY = getScrollPosition();
+    inner.style.transform = `translateX(-50%) translateY(${posY}px)`;
     rafId = requestAnimationFrame(tick);
   }
 
@@ -1214,7 +1219,9 @@ function stopCredits() {
   currentCreditsHtml = "";
   currentCreditsStartedAt = 0;
   if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-  document.getElementById("ec-overlay")?.remove();
+  const overlay = document.getElementById("ec-overlay");
+  overlay?._ecCleanupResize?.();
+  overlay?.remove();
 }
 
 // ── Socket ─────────────────────────────────────────────────────────────────

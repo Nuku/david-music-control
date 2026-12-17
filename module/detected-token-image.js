@@ -2,6 +2,23 @@ import { MODULE_ID } from './settings.js';
 
 const textureCache = new Map();
 const tokenTextureStates = new WeakMap();
+let cachedEnabled = false;
+let cachedImageSrc = '';
+
+function syncDetectedTokenSettings() {
+	try {
+		cachedEnabled = Boolean(game.settings.get(MODULE_ID, 'useDetectedTokenImage'));
+		cachedImageSrc = String(game.settings.get(MODULE_ID, 'detectedTokenImage') ?? '').trim();
+	} catch (_error) {
+		cachedEnabled = false;
+		cachedImageSrc = '';
+	}
+}
+
+function getReplacementImage(token) {
+	if (!cachedEnabled || !cachedImageSrc) return '';
+	return token.detectionFilter?.constructor?.name === 'OutlineOverlayFilter' ? cachedImageSrc : '';
+}
 
 function loadTexture(src) {
 	if (!textureCache.has(src)) {
@@ -29,10 +46,13 @@ function refreshTokenScale(token, scaleX, scaleY) {
 }
 
 function refreshTokenTexture(token) {
-	const mesh = token.mesh;
+	const mesh = token?.mesh;
 	if (!mesh) return;
 
+	const replacement = getReplacementImage(token);
 	let state = tokenTextureStates.get(token);
+	if (!replacement && !state) return;
+
 	if (!state || state.mesh !== mesh) {
 		state = { mesh, originalTexture: mesh.texture, appliedTexture: null, requestedSrc: null };
 		tokenTextureStates.set(token, state);
@@ -42,11 +62,6 @@ function refreshTokenTexture(token) {
 		state.appliedTexture = null;
 		state.requestedSrc = null;
 	}
-
-	const hasObscuringDetection = token.detectionFilter?.constructor?.name === 'OutlineOverlayFilter';
-	const replacement = game.settings.get(MODULE_ID, 'useDetectedTokenImage') && hasObscuringDetection
-		? game.settings.get(MODULE_ID, 'detectedTokenImage')?.trim()
-		: '';
 
 	if (!replacement) {
 		// Invalidate any pending load and restore the per-token texture when this
@@ -65,10 +80,7 @@ function refreshTokenTexture(token) {
 	loadTexture(replacement).then((texture) => {
 		if (!texture || tokenTextureStates.get(token) !== state || state.mesh !== token.mesh || state.requestedSrc !== replacement) return;
 
-		const stillRequested = game.settings.get(MODULE_ID, 'useDetectedTokenImage')
-			&& token.detectionFilter?.constructor?.name === 'OutlineOverlayFilter'
-			&& game.settings.get(MODULE_ID, 'detectedTokenImage')?.trim() === replacement;
-		if (!stillRequested) return;
+		if (getReplacementImage(token) !== replacement) return;
 
 		if (mesh.texture !== state.appliedTexture) state.originalTexture = mesh.texture;
 		mesh.texture = texture;
@@ -77,14 +89,20 @@ function refreshTokenTexture(token) {
 	});
 }
 
-Hooks.once('setup', () => {
-	const TokenClass = CONFIG.Token.objectClass;
-	if (!TokenClass?.prototype?.render) return;
+function refreshAllDetectedTokenImages() {
+	for (const token of canvas?.tokens?.placeables ?? []) refreshTokenTexture(token);
+}
 
-	const originalRender = TokenClass.prototype.render;
-	TokenClass.prototype.render = function (renderer, ...args) {
-		const result = originalRender.call(this, renderer, ...args);
-		refreshTokenTexture(this);
-		return result;
-	};
+Hooks.once('ready', () => {
+	syncDetectedTokenSettings();
+	refreshAllDetectedTokenImages();
+});
+
+Hooks.on('canvasReady', refreshAllDetectedTokenImages);
+Hooks.on('sightRefresh', refreshAllDetectedTokenImages);
+Hooks.on('refreshToken', refreshTokenTexture);
+Hooks.on('updateSetting', (setting) => {
+	if (setting?.key !== `${MODULE_ID}.useDetectedTokenImage` && setting?.key !== `${MODULE_ID}.detectedTokenImage`) return;
+	syncDetectedTokenSettings();
+	refreshAllDetectedTokenImages();
 });

@@ -255,9 +255,13 @@ export function applyQuarterDamageButtonsToRoot(message, root) {
 	return updatedCount;
 }
 
+const observedDamageRoots = new WeakSet();
+
 function observeToolbeltDamageRows(message, root) {
 	if (!isFeatureEnabled()) return;
 	if (!(root instanceof HTMLElement)) return;
+	if (observedDamageRoots.has(root)) return;
+	observedDamageRoots.add(root);
 
 	if (applyQuarterDamageButtonsToRoot(message, root) > 0) return;
 

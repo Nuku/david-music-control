@@ -497,13 +497,76 @@ function nodeKey(node) {
 	return `${node.col},${node.row}`;
 }
 
+const DIRECTION_OFFSETS = [
+	{ dc: -1, dr: -1, cost: Math.SQRT2 },
+	{ dc: 0, dr: -1, cost: 1 },
+	{ dc: 1, dr: -1, cost: Math.SQRT2 },
+	{ dc: -1, dr: 0, cost: 1 },
+	{ dc: 1, dr: 0, cost: 1 },
+	{ dc: -1, dr: 1, cost: Math.SQRT2 },
+	{ dc: 0, dr: 1, cost: 1 },
+	{ dc: 1, dr: 1, cost: Math.SQRT2 },
+];
+const MAX_PATH_SQUARES = 300;
+const WALL_BUCKET_CELLS = 4;
+
 function getSoundBlockingWalls(levelId) {
-	return canvas.scene?.walls?.contents?.filter((wall) => {
-		if (Number(wall.sound ?? wall.document?.sound ?? 0) === 0) return false;
+	const rawWalls = canvas.scene?.walls?.contents ?? [];
+	const segments = [];
+	for (let i = 0; i < rawWalls.length; i += 1) {
+		const wall = rawWalls[i];
+		if (Number(wall.sound ?? wall.document?.sound ?? 0) === 0) continue;
 		// Foundry v14 stores walls for every scene level in the same collection.
 		const levels = wall._source?.levels;
-		return !levelId || !levels?.length || levels.includes(levelId);
-	}) ?? [];
+		if (levelId && levels?.length && !levels.includes(levelId)) continue;
+		const coords = wall.c ?? wall.document?.c;
+		if (!coords || coords.length < 4) continue;
+		const x1 = coords[0];
+		const y1 = coords[1];
+		const x2 = coords[2];
+		const y2 = coords[3];
+		if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) continue;
+		const doorType = Number(wall.door ?? wall.document?.door ?? 0);
+		const isDoor = doorType > 0;
+		const isClosedDoor = isDoor && Number(wall.ds ?? wall.document?.ds ?? 0) !== OPEN_DOOR_STATE;
+		if (isDoor && !isClosedDoor) continue;
+		segments.push({
+			x1,
+			y1,
+			x2,
+			y2,
+			minX: x1 < x2 ? x1 : x2,
+			maxX: x1 > x2 ? x1 : x2,
+			minY: y1 < y2 ? y1 : y2,
+			maxY: y1 > y2 ? y1 : y2,
+			isClosedDoor,
+		});
+	}
+	return segments;
+}
+
+function buildWallSpatialIndex(segments, metrics) {
+	const bucketSize = metrics.size * WALL_BUCKET_CELLS;
+	const buckets = new Map();
+	for (let i = 0; i < segments.length; i += 1) {
+		const seg = segments[i];
+		const minBx = Math.floor((seg.minX - metrics.sceneRect.x) / bucketSize);
+		const maxBx = Math.floor((seg.maxX - metrics.sceneRect.x) / bucketSize);
+		const minBy = Math.floor((seg.minY - metrics.sceneRect.y) / bucketSize);
+		const maxBy = Math.floor((seg.maxY - metrics.sceneRect.y) / bucketSize);
+		for (let by = minBy; by <= maxBy; by += 1) {
+			for (let bx = minBx; bx <= maxBx; bx += 1) {
+				const key = by * 65536 + bx;
+				let list = buckets.get(key);
+				if (!list) {
+					list = [];
+					buckets.set(key, list);
+				}
+				list.push(i);
+			}
+		}
+	}
+	return { segments, buckets, bucketSize, originX: metrics.sceneRect.x, originY: metrics.sceneRect.y };
 }
 
 function orientation(ax, ay, bx, by, cx, cy) {
@@ -512,126 +575,223 @@ function orientation(ax, ay, bx, by, cx, cy) {
 
 function onSegment(ax, ay, bx, by, cx, cy) {
 	return (
-		Math.min(ax, bx) - 1e-6 <= cx &&
-		cx <= Math.max(ax, bx) + 1e-6 &&
-		Math.min(ay, by) - 1e-6 <= cy &&
-		cy <= Math.max(ay, by) + 1e-6
+		(ax < bx ? ax : bx) - 1e-6 <= cx &&
+		cx <= (ax > bx ? ax : bx) + 1e-6 &&
+		(ay < by ? ay : by) - 1e-6 <= cy &&
+		cy <= (ay > by ? ay : by) + 1e-6
 	);
 }
 
-function segmentsIntersect(a1, a2, b1, b2) {
-	const o1 = orientation(a1.x, a1.y, a2.x, a2.y, b1.x, b1.y);
-	const o2 = orientation(a1.x, a1.y, a2.x, a2.y, b2.x, b2.y);
-	const o3 = orientation(b1.x, b1.y, b2.x, b2.y, a1.x, a1.y);
-	const o4 = orientation(b1.x, b1.y, b2.x, b2.y, a2.x, a2.y);
-	if (Math.abs(o1) < 1e-6 && onSegment(a1.x, a1.y, a2.x, a2.y, b1.x, b1.y)) return true;
-	if (Math.abs(o2) < 1e-6 && onSegment(a1.x, a1.y, a2.x, a2.y, b2.x, b2.y)) return true;
-	if (Math.abs(o3) < 1e-6 && onSegment(b1.x, b1.y, b2.x, b2.y, a1.x, a1.y)) return true;
-	if (Math.abs(o4) < 1e-6 && onSegment(b1.x, b1.y, b2.x, b2.y, a2.x, a2.y)) return true;
+function segmentsIntersectCoords(ax, ay, bx, by, cx, cy, dx, dy) {
+	const o1 = orientation(ax, ay, bx, by, cx, cy);
+	const o2 = orientation(ax, ay, bx, by, dx, dy);
+	const o3 = orientation(cx, cy, dx, dy, ax, ay);
+	const o4 = orientation(cx, cy, dx, dy, bx, by);
+	if (Math.abs(o1) < 1e-6 && onSegment(ax, ay, bx, by, cx, cy)) return true;
+	if (Math.abs(o2) < 1e-6 && onSegment(ax, ay, bx, by, dx, dy)) return true;
+	if (Math.abs(o3) < 1e-6 && onSegment(cx, cy, dx, dy, ax, ay)) return true;
+	if (Math.abs(o4) < 1e-6 && onSegment(cx, cy, dx, dy, bx, by)) return true;
 	return (o1 > 0) !== (o2 > 0) && (o3 > 0) !== (o4 > 0);
 }
 
-function evaluateStepWalls(fromPoint, toPoint, walls) {
+// Returns -1 when blocked by a solid wall, or the number of closed doors crossed.
+function evaluateStepWalls(ax, ay, bx, by, wallIndex, seenMarks, stamp) {
+	const { segments, buckets, bucketSize, originX, originY } = wallIndex;
+	if (!segments.length) return 0;
+	const minX = ax < bx ? ax : bx;
+	const maxX = ax > bx ? ax : bx;
+	const minY = ay < by ? ay : by;
+	const maxY = ay > by ? ay : by;
+	const minBx = Math.floor((minX - originX) / bucketSize);
+	const maxBx = Math.floor((maxX - originX) / bucketSize);
+	const minBy = Math.floor((minY - originY) / bucketSize);
+	const maxBy = Math.floor((maxY - originY) / bucketSize);
 	let closedDoors = 0;
-	for (const wall of walls) {
-		const [x1, y1, x2, y2] = wall.c ?? wall.document?.c ?? [];
-		if (![x1, y1, x2, y2].every(Number.isFinite)) continue;
-		if (!segmentsIntersect(fromPoint, toPoint, { x: x1, y: y1 }, { x: x2, y: y2 })) continue;
-		const doorType = Number(wall.door ?? wall.document?.door ?? 0);
-		if (doorType > 0) {
-			const doorState = Number(wall.ds ?? wall.document?.ds ?? 0);
-			if (doorState !== OPEN_DOOR_STATE) closedDoors += 1;
-			continue;
+
+	for (let byCell = minBy; byCell <= maxBy; byCell += 1) {
+		for (let bxCell = minBx; bxCell <= maxBx; bxCell += 1) {
+			const bucket = buckets.get(byCell * 65536 + bxCell);
+			if (!bucket) continue;
+			for (let j = 0; j < bucket.length; j += 1) {
+				const segIdx = bucket[j];
+				if (seenMarks[segIdx] === stamp) continue;
+				seenMarks[segIdx] = stamp;
+				const seg = segments[segIdx];
+				if (seg.maxX < minX - 1e-6 || seg.minX > maxX + 1e-6 || seg.maxY < minY - 1e-6 || seg.minY > maxY + 1e-6) {
+					continue;
+				}
+				if (!segmentsIntersectCoords(ax, ay, bx, by, seg.x1, seg.y1, seg.x2, seg.y2)) continue;
+				if (seg.isClosedDoor) {
+					closedDoors += 1;
+					continue;
+				}
+				return -1;
+			}
 		}
-		return { blocked: true, closedDoors: 0 };
 	}
-	return { blocked: false, closedDoors };
+	return closedDoors;
 }
 
-function findPathBetweenPoints(startPoint, endPoint, levelId) {
-	const metrics = getSceneGridMetrics();
+function heapPush(heap, key, f) {
+	heap.push({ key, f });
+	let i = heap.length - 1;
+	while (i > 0) {
+		const parent = (i - 1) >> 1;
+		if (heap[parent].f <= heap[i].f) break;
+		const tmp = heap[parent];
+		heap[parent] = heap[i];
+		heap[i] = tmp;
+		i = parent;
+	}
+}
+
+function heapPop(heap) {
+	const top = heap[0];
+	const last = heap.pop();
+	if (heap.length > 0) {
+		heap[0] = last;
+		let i = 0;
+		const len = heap.length;
+		while (true) {
+			const left = (i << 1) + 1;
+			const right = left + 1;
+			let smallest = i;
+			if (left < len && heap[left].f < heap[smallest].f) smallest = left;
+			if (right < len && heap[right].f < heap[smallest].f) smallest = right;
+			if (smallest === i) break;
+			const tmp = heap[smallest];
+			heap[smallest] = heap[i];
+			heap[i] = tmp;
+			i = smallest;
+		}
+	}
+	return top;
+}
+
+function findPathBetweenPoints(startPoint, endPoint, levelId, sharedWallContext = null) {
+	const metrics = sharedWallContext?.metrics ?? getSceneGridMetrics();
 	if (!metrics) return null;
 	if (canvas.grid?.isGridless) return null;
 	const start = snapPointToGridNode(startPoint, metrics);
 	const goal = snapPointToGridNode(endPoint, metrics);
-	const walls = getSoundBlockingWalls(levelId);
-	const open = [start];
-	const openSet = new Set([nodeKey(start)]);
+	const directDist = Math.hypot(goal.col - start.col, goal.row - start.row);
+	if (directDist > MAX_PATH_SQUARES) return null;
+
+	const cols = metrics.columns;
+	const rows = metrics.rows;
+	const wallIndex = sharedWallContext?.wallIndex ?? buildWallSpatialIndex(getSoundBlockingWalls(levelId), metrics);
+	const seenMarks = sharedWallContext?.seenMarks ?? new Int32Array(wallIndex.segments.length);
+	let stamp = sharedWallContext ? sharedWallContext.stamp : 0;
+
+	const startKey = start.row * cols + start.col;
+	const goalKey = goal.row * cols + goal.col;
+	const heap = [];
+	const closed = new Set();
 	const cameFrom = new Map();
-	const gScore = new Map([[nodeKey(start), 0]]);
-	const doorCounts = new Map([[nodeKey(start), 0]]);
-	const heuristic = (node) => Math.hypot(goal.col - node.col, goal.row - node.row);
-	const fScore = new Map([[nodeKey(start), heuristic(start)]]);
-	const directions = [
-		{ dc: -1, dr: -1 },
-		{ dc: 0, dr: -1 },
-		{ dc: 1, dr: -1 },
-		{ dc: -1, dr: 0 },
-		{ dc: 1, dr: 0 },
-		{ dc: -1, dr: 1 },
-		{ dc: 0, dr: 1 },
-		{ dc: 1, dr: 1 },
-	];
+	const gScore = new Map([[startKey, 0]]);
+	const doorCounts = new Map([[startKey, 0]]);
+	heapPush(heap, startKey, directDist);
+
 	let safety = 0;
-	while (open.length) {
+	while (heap.length) {
+		const popped = heapPop(heap);
+		const currentKey = popped.key;
+		if (closed.has(currentKey)) continue;
+		if (popped.f > MAX_PATH_SQUARES) break;
+		closed.add(currentKey);
+
 		safety += 1;
-		if (safety > 200000) return null;
-		let currentIndex = 0;
-		for (let index = 1; index < open.length; index += 1) {
-			if ((fScore.get(nodeKey(open[index])) ?? Number.POSITIVE_INFINITY) < (fScore.get(nodeKey(open[currentIndex])) ?? Number.POSITIVE_INFINITY)) {
-				currentIndex = index;
-			}
-		}
-		const current = open.splice(currentIndex, 1)[0];
-		const currentKey = nodeKey(current);
-		openSet.delete(currentKey);
-		if (current.col === goal.col && current.row === goal.row) {
+		if (safety > 200000) break;
+
+		const currentCol = currentKey % cols;
+		const currentRow = (currentKey - currentCol) / cols;
+
+		if (currentKey === goalKey) {
 			const path = [];
 			let traceKey = currentKey;
-			path.push(current);
-			while (cameFrom.has(traceKey)) {
-				const previous = cameFrom.get(traceKey);
-				path.unshift(previous);
-				traceKey = nodeKey(previous);
+			while (traceKey !== undefined) {
+				const c = traceKey % cols;
+				const r = (traceKey - c) / cols;
+				path.push({ col: c, row: r });
+				traceKey = cameFrom.get(traceKey);
 			}
+			path.reverse();
+			if (sharedWallContext) sharedWallContext.stamp = stamp;
 			return {
 				nodes: path,
 				squares: gScore.get(currentKey) ?? 0,
 				closedDoors: doorCounts.get(currentKey) ?? 0,
 			};
 		}
-		for (const direction of directions) {
-			const neighbor = { col: current.col + direction.dc, row: current.row + direction.dr };
-			if (neighbor.col < 0 || neighbor.row < 0 || neighbor.col >= metrics.columns || neighbor.row >= metrics.rows) continue;
-			const currentPoint = gridNodeCenter(current, metrics);
-			const neighborPoint = gridNodeCenter(neighbor, metrics);
-			const stepWalls = evaluateStepWalls(currentPoint, neighborPoint, walls);
-			if (stepWalls.blocked) continue;
-			const stepSquares = Math.hypot(direction.dc, direction.dr);
-			const tentativeScore = (gScore.get(currentKey) ?? Number.POSITIVE_INFINITY) + stepSquares;
-			const neighborKey = nodeKey(neighbor);
+
+		const currentX = metrics.sceneRect.x + currentCol * metrics.size + metrics.size / 2;
+		const currentY = metrics.sceneRect.y + currentRow * metrics.size + metrics.size / 2;
+		const currentG = gScore.get(currentKey) ?? Number.POSITIVE_INFINITY;
+		const currentDoors = doorCounts.get(currentKey) ?? 0;
+
+		for (let d = 0; d < DIRECTION_OFFSETS.length; d += 1) {
+			const dir = DIRECTION_OFFSETS[d];
+			const nCol = currentCol + dir.dc;
+			const nRow = currentRow + dir.dr;
+			if (nCol < 0 || nRow < 0 || nCol >= cols || nRow >= rows) continue;
+			const neighborKey = nRow * cols + nCol;
+			if (closed.has(neighborKey)) continue;
+
+			const tentativeScore = currentG + dir.cost;
+			if (tentativeScore > MAX_PATH_SQUARES) continue;
 			if (tentativeScore >= (gScore.get(neighborKey) ?? Number.POSITIVE_INFINITY)) continue;
-			cameFrom.set(neighborKey, current);
+
+			const neighborX = metrics.sceneRect.x + nCol * metrics.size + metrics.size / 2;
+			const neighborY = metrics.sceneRect.y + nRow * metrics.size + metrics.size / 2;
+			stamp += 1;
+			const stepDoors = evaluateStepWalls(currentX, currentY, neighborX, neighborY, wallIndex, seenMarks, stamp);
+			if (stepDoors < 0) continue;
+
+			const f = tentativeScore + Math.hypot(goal.col - nCol, goal.row - nRow);
+			if (f > MAX_PATH_SQUARES) continue;
+
+			cameFrom.set(neighborKey, currentKey);
 			gScore.set(neighborKey, tentativeScore);
-			doorCounts.set(neighborKey, (doorCounts.get(currentKey) ?? 0) + stepWalls.closedDoors);
-			fScore.set(neighborKey, tentativeScore + heuristic(neighbor));
-			if (!openSet.has(neighborKey)) {
-				open.push(neighbor);
-				openSet.add(neighborKey);
-			}
+			doorCounts.set(neighborKey, currentDoors + stepDoors);
+			heapPush(heap, neighborKey, f);
 		}
 	}
+	if (sharedWallContext) sharedWallContext.stamp = stamp;
 	return null;
 }
 
-function computeAudibility(sourceToken, listenerToken) {
+function createWallContextCache() {
+	const metrics = getSceneGridMetrics();
+	if (!metrics || canvas.grid?.isGridless) return null;
+	const byLevel = new Map();
+	return {
+		get(levelId) {
+			const cacheKey = levelId ?? '__all__';
+			let ctx = byLevel.get(cacheKey);
+			if (!ctx) {
+				const wallIndex = buildWallSpatialIndex(getSoundBlockingWalls(levelId), metrics);
+				ctx = {
+					metrics,
+					wallIndex,
+					seenMarks: new Int32Array(wallIndex.segments.length),
+					stamp: 0,
+				};
+				byLevel.set(cacheKey, ctx);
+			}
+			return ctx;
+		},
+	};
+}
+
+function computeAudibility(sourceToken, listenerToken, wallContextCache = null) {
 	const sourceCenter = getTokenCenter(sourceToken.document);
 	const listenerCenter = getTokenCenter(listenerToken.document);
 	if (!sourceCenter || !listenerCenter) return null;
 	const sourceLevel = sourceToken.document._source?.level;
 	const listenerLevel = listenerToken.document._source?.level;
 	const sharedLevel = sourceLevel === listenerLevel ? sourceLevel : undefined;
-	const path = findPathBetweenPoints(sourceCenter, listenerCenter, sharedLevel);
+	const wallContext = wallContextCache?.get(sharedLevel) ?? null;
+	const path = findPathBetweenPoints(sourceCenter, listenerCenter, sharedLevel, wallContext);
 	if (!path) return null;
 	return path;
 }
@@ -711,11 +871,18 @@ function getForcedLocalDebugUser(sourceToken) {
 	};
 }
 
-function findBestListenerResultAcrossTokens(sourceToken, listeners) {
+function findBestListenerResultAcrossTokens(sourceToken, listeners, wallContextCache = null, audibilityCache = null) {
 	if (!listeners.length) return null;
 	let best = null;
 	for (const listener of listeners) {
-		const pathResult = computeAudibility(sourceToken, listener);
+		const cacheKey = listener?.document?.id;
+		let pathResult;
+		if (audibilityCache && cacheKey && audibilityCache.has(cacheKey)) {
+			pathResult = audibilityCache.get(cacheKey);
+		} else {
+			pathResult = computeAudibility(sourceToken, listener, wallContextCache);
+			if (audibilityCache && cacheKey) audibilityCache.set(cacheKey, pathResult);
+		}
 		if (!pathResult) continue;
 		if (!best || pathResult.squares < best.pathResult.squares) {
 			best = { listener, pathResult };
@@ -783,8 +950,10 @@ async function runCreatureAmbienceCycle() {
 			return;
 		}
 	}
+	const wallContextCache = createWallContextCache();
+	const audibilityCache = new Map();
 	for (const entry of listenerEntries) {
-		const bestResult = findBestListenerResultAcrossTokens(sourceToken, entry.listeners);
+		const bestResult = findBestListenerResultAcrossTokens(sourceToken, entry.listeners, wallContextCache, audibilityCache);
 		if (!bestResult) {
 			if (entry.listeners.length) anyListenerFound = true;
 			continue;
@@ -885,7 +1054,12 @@ Hooks.on('deleteCombat', () => {
 	restartCreatureAmbience();
 });
 
-Hooks.on('updateCombat', () => {
+Hooks.on('updateCombat', (_combat, changes) => {
+	if (changes && !Object.hasOwn(changes, 'round') && !Object.hasOwn(changes, 'active')) return;
+	if (isCombatActive()) {
+		clearAmbienceTimer();
+		return;
+	}
 	restartCreatureAmbience();
 });
 

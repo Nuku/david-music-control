@@ -7,6 +7,7 @@ const BOSS_STAGE_EFFECT_SOCKET_TYPE = 'bossStageEffect';
 const MAX_STAGES = 3;
 const REQUIRED_LEVEL_OVER_PARTY = 2;
 const TRANSITION_GUARD_WINDOW_MS = 2000;
+const POST_TRANSITION_CLEANUP_DELAY_MS = 500;
 
 const STAGE_EFFECT_TIERS = {
 	1: {
@@ -46,7 +47,8 @@ const STAGE_EFFECT_TIERS = {
 
 let activeEffectCleanup = null;
 
-const ALWAYS_REMOVE_CONDITIONS = new Set(['prone', 'wounded', 'dying']);
+const ZERO_HP_CONDITIONS = new Set(['prone', 'wounded', 'dying', 'dead']);
+const ALWAYS_REMOVE_CONDITIONS = new Set(['prone', 'wounded', 'dying', 'dead', 'persistent-damage']);
 const REMOVE_STATUS_EFFECTS = new Set(['prone', 'wounded', 'dying', 'dead']);
 const NEGATIVE_CONDITIONS = new Set([
 	'blinded',
@@ -84,6 +86,7 @@ const NEGATIVE_CONDITIONS = new Set([
 
 const pendingTransitions = new Map();
 const recentStageTransitions = new Map();
+const postTransitionTimers = new Map();
 
 function supportsBossStages() {
 	return ['pf2e', 'sf2e'].includes(game.system?.id);
@@ -165,6 +168,17 @@ function formatAverageLevel(average) {
 
 function getItemSlug(item) {
 	return String(item?.slug ?? item?.system?.slug ?? '').trim().toLowerCase();
+}
+
+function isPersistentDamageCondition(item) {
+	if (item?.type !== 'condition') return false;
+	const slug = getItemSlug(item);
+	const systemSlug = String(item?.system?.slug ?? '').trim().toLowerCase();
+	return slug === 'persistent-damage'
+		|| slug.startsWith('persistent-damage-')
+		|| systemSlug === 'persistent-damage'
+		|| systemSlug.startsWith('persistent-damage-')
+		|| Boolean(item?.system?.persistent);
 }
 
 function resolveActorByUuid(uuid) {
@@ -381,20 +395,29 @@ function collectItemsToClear(actor) {
 		}
 	}
 
-	// Second pass: prone/wounded/dying, PC-originated conditions, and standalone negative conditions.
+	// Second pass: prone/wounded/dying/dead, persistent damage, PC-originated conditions, and standalone negative conditions.
 	for (const item of items) {
 		if (item?.type !== 'condition') continue;
 		const slug = getItemSlug(item);
+		const isPersistent = isPersistentDamageCondition(item);
 		const grantor = getGrantorItem(item, actor);
 		const grantorRemoved = Boolean(grantor?.id && effectIds.has(grantor.id));
 
 		// Locked conditions granted by an effect we are already deleting are cleaned up with that effect.
 		if (item.isLocked && grantorRemoved) continue;
-		// Do not attempt to delete a locked condition backed by a non-PC passive ability.
-		if (item.isLocked) continue;
+		// If persistent damage is locked by an effect item (not a passive ability), delete the granting effect.
+		if (item.isLocked) {
+			if (isPersistent && grantor?.type === 'effect' && !isBossDesperationEffect(grantor) && grantor.id) {
+				effectIds.add(grantor.id);
+				idsToDelete.push(grantor.id);
+				removedNames.push(grantor.name || item.name || slug || 'Persistent Damage');
+			}
+			continue;
+		}
 
 		const originActor = resolveOriginActor(item, actor);
 		const shouldRemove = ALWAYS_REMOVE_CONDITIONS.has(slug)
+			|| isPersistent
 			|| isOtherPCActor(originActor, actor)
 			|| (!originActor && NEGATIVE_CONDITIONS.has(slug));
 
@@ -407,6 +430,35 @@ function collectItemsToClear(actor) {
 	return { idsToDelete, removedNames };
 }
 
+function collectZeroHpConditionIds(actor) {
+	const ids = [];
+	for (const item of [...(actor?.items ?? [])]) {
+		if (item?.type !== 'condition' || !item.id || item.isLocked) continue;
+		const slug = getItemSlug(item);
+		const systemSlug = String(item?.system?.slug ?? '').trim().toLowerCase();
+		if (ZERO_HP_CONDITIONS.has(slug) || ZERO_HP_CONDITIONS.has(systemSlug)) {
+			ids.push(item.id);
+		}
+	}
+	return ids;
+}
+
+async function stripZeroHpConditions(actor) {
+	if (!actor || typeof actor.deleteEmbeddedDocuments !== 'function') return;
+
+	const firstPassIds = collectZeroHpConditionIds(actor);
+	if (firstPassIds.length) {
+		await actor.deleteEmbeddedDocuments('Item', firstPassIds);
+	}
+
+	// Removing Dying in PF2e/SF2e can automatically add or increment Wounded;
+	// check once more so any newly-added Wounded/Prone/Dying/Dead is stripped too.
+	const secondPassIds = collectZeroHpConditionIds(actor);
+	if (secondPassIds.length) {
+		await actor.deleteEmbeddedDocuments('Item', secondPassIds);
+	}
+}
+
 function collectStatusActiveEffectsToClear(actor) {
 	const effects = [...(actor?.effects ?? [])];
 	const ids = [];
@@ -415,7 +467,12 @@ function collectStatusActiveEffectsToClear(actor) {
 		const statuses = effect.statuses && typeof effect.statuses[Symbol.iterator] === 'function'
 			? [...effect.statuses]
 			: [];
-		if (statuses.some((status) => REMOVE_STATUS_EFFECTS.has(String(status).toLowerCase()))) {
+		const coreStatusId = String(effect.flags?.core?.statusId ?? '').trim().toLowerCase();
+		const effectName = String(effect.name ?? '').trim().toLowerCase();
+		const matchesStatus = statuses.some((status) => REMOVE_STATUS_EFFECTS.has(String(status).toLowerCase()))
+			|| REMOVE_STATUS_EFFECTS.has(coreStatusId)
+			|| REMOVE_STATUS_EFFECTS.has(effectName);
+		if (matchesStatus) {
 			ids.push(effect.id);
 		}
 	}
@@ -423,16 +480,27 @@ function collectStatusActiveEffectsToClear(actor) {
 }
 
 function getMatchingCombatants(actor) {
-	const combatants = [...(game.combat?.combatants ?? [])];
-	return combatants.filter((combatant) => {
-		if (!combatant) return false;
-		if (combatant.actor === actor) return true;
-		if (actor.uuid && combatant.actor?.uuid === actor.uuid) return true;
-		if (actor.isToken && actor.token?.id && combatant.tokenId === actor.token.id) {
-			return !actor.token.parent?.id || !combatant.sceneId || combatant.sceneId === actor.token.parent.id;
+	const combats = game.combats && typeof game.combats[Symbol.iterator] === 'function'
+		? [...game.combats]
+		: (game.combat ? [game.combat] : []);
+	const seen = new Set();
+	const matches = [];
+	for (const combat of combats) {
+		for (const combatant of [...(combat?.combatants ?? [])]) {
+			if (!combatant || seen.has(combatant)) continue;
+			let isMatch = false;
+			if (combatant.actor === actor) isMatch = true;
+			else if (actor.uuid && combatant.actor?.uuid === actor.uuid) isMatch = true;
+			else if (actor.isToken && actor.token?.id && combatant.tokenId === actor.token.id) {
+				isMatch = !actor.token.parent?.id || !combatant.sceneId || combatant.sceneId === actor.token.parent.id;
+			}
+			if (isMatch) {
+				seen.add(combatant);
+				matches.push(combatant);
+			}
 		}
-		return false;
-	});
+	}
+	return matches;
 }
 
 async function clearDefeatedState(actor) {
@@ -443,10 +511,75 @@ async function clearDefeatedState(actor) {
 		}
 	}
 
+	if (typeof actor.toggleStatusEffect === 'function') {
+		const activeStatuses = actor.statuses && typeof actor.statuses[Symbol.iterator] === 'function'
+			? new Set([...actor.statuses].map((status) => String(status).toLowerCase()))
+			: new Set();
+		const effectStatuses = new Set();
+		for (const effect of [...(actor.effects ?? [])]) {
+			if (effect?.statuses && typeof effect.statuses[Symbol.iterator] === 'function') {
+				for (const status of effect.statuses) effectStatuses.add(String(status).toLowerCase());
+			}
+		}
+		for (const status of REMOVE_STATUS_EFFECTS) {
+			if (activeStatuses.has(status) || effectStatuses.has(status) || (status === 'dead' && actor.isDead)) {
+				try {
+					await actor.toggleStatusEffect(status, { active: false });
+				} catch (_error) {
+					// Fall back to direct ActiveEffect deletion below.
+				}
+			}
+		}
+	}
+
 	const statusEffectIds = collectStatusActiveEffectsToClear(actor);
 	if (statusEffectIds.length && typeof actor.deleteEmbeddedDocuments === 'function') {
 		await actor.deleteEmbeddedDocuments('ActiveEffect', statusEffectIds);
 	}
+}
+
+async function clearZeroHpEffects(actor) {
+	await stripZeroHpConditions(actor);
+	await clearDefeatedState(actor);
+}
+
+function cancelPostTransitionCleanup(actor) {
+	const key = actor?.uuid ?? actor?.id;
+	if (!key) return;
+	const timerId = postTransitionTimers.get(key);
+	if (timerId !== undefined) {
+		const cancelFn = globalThis.clearTimeout ?? globalThis.window?.clearTimeout;
+		cancelFn?.(timerId);
+		postTransitionTimers.delete(key);
+	}
+}
+
+function schedulePostTransitionCleanup(actor, stage) {
+	if (!actor || (stage !== 2 && stage !== 3)) return;
+	const key = actor.uuid ?? actor.id;
+	if (!key) return;
+
+	cancelPostTransitionCleanup(actor);
+
+	const scheduleFn = globalThis.setTimeout ?? globalThis.window?.setTimeout;
+	if (typeof scheduleFn !== 'function') return;
+
+	const timerId = scheduleFn(() => {
+		if (postTransitionTimers.get(key) === timerId) {
+			postTransitionTimers.delete(key);
+		}
+		if (!isFeatureEnabled() || !isActiveGM()) return;
+		const boss = getBossState(actor);
+		if (!boss || boss.defeated || boss.stage < 2) return;
+		const currentHp = Number(actor.system?.attributes?.hp?.value ?? 0);
+		if (!Number.isFinite(currentHp) || currentHp <= 0) return;
+
+		void clearZeroHpEffects(actor).catch((error) => {
+			console.error(`${MODULE_ID} | Delayed boss stage cleanup failed for ${actor?.name}`, error);
+		});
+	}, POST_TRANSITION_CLEANUP_DELAY_MS);
+
+	postTransitionTimers.set(key, timerId);
 }
 
 async function makeBoss(actor) {
@@ -514,6 +647,7 @@ async function removeBoss(actor) {
 		}
 	}
 
+	cancelPostTransitionCleanup(actor);
 	await actor.update(updates, { pf2DirectorBossTransition: true });
 	await removeDesperationEffect(actor);
 	ui.notifications?.info?.(`${actor.name} is no longer a Boss.`);
@@ -738,6 +872,28 @@ function playBossStageEffect(payload = {}) {
 			};
 		});
 
+		// Pre-render one glowing sprite per color so we never trigger software shadowBlur per particle.
+		const spriteSize = tier === 3 ? 40 : 30;
+		const halfSprite = spriteSize / 2;
+		const glowSprites = new Map();
+		for (const color of config.colors) {
+			if (glowSprites.has(color)) continue;
+			const offscreen = doc.createElement('canvas');
+			offscreen.width = spriteSize;
+			offscreen.height = spriteSize;
+			const sctx = offscreen.getContext('2d');
+			if (sctx) {
+				const grad = sctx.createRadialGradient(halfSprite, halfSprite, 0, halfSprite, halfSprite, halfSprite);
+				grad.addColorStop(0, '#ffffff');
+				grad.addColorStop(0.28, color);
+				grad.addColorStop(0.65, `${color}66`);
+				grad.addColorStop(1, 'rgba(0,0,0,0)');
+				sctx.fillStyle = grad;
+				sctx.fillRect(0, 0, spriteSize, spriteSize);
+				glowSprites.set(color, offscreen);
+			}
+		}
+
 		const startTime = win.performance?.now?.() ?? Date.now();
 		const totalSec = config.durationMs / 1000;
 		let lastTime = startTime;
@@ -748,27 +904,28 @@ function playBossStageEffect(payload = {}) {
 			lastTime = now;
 
 			ctx.clearRect(0, 0, width, height);
+			const dt60 = dt * 60;
+			const shardDrag = Math.pow(0.965, dt60);
+			const sparkDrag = Math.pow(0.955, dt60);
 
 			for (const p of particles) {
 				const progress = elapsed / (totalSec * p.life);
 				if (progress >= 1) continue;
 				const alpha = Math.max(0, 1 - progress * progress);
+				const dragFactor = p.isShard ? shardDrag : sparkDrag;
 
-				p.vx *= Math.pow(p.drag, dt * 60);
-				p.vy = p.vy * Math.pow(p.drag, dt * 60) + p.gravity * dt;
+				p.vx *= dragFactor;
+				p.vy = p.vy * dragFactor + p.gravity * dt;
 				p.x += p.vx * dt;
 				p.y += p.vy * dt;
 				p.rotation += p.spin * dt;
 
-				ctx.save();
 				ctx.globalAlpha = alpha;
-				ctx.translate(p.x, p.y);
-				ctx.rotate(p.rotation);
-				ctx.fillStyle = p.color;
-				ctx.shadowColor = p.color;
-				ctx.shadowBlur = tier === 3 ? 14 : 9;
-
 				if (p.isShard) {
+					ctx.save();
+					ctx.translate(p.x, p.y);
+					ctx.rotate(p.rotation);
+					ctx.fillStyle = p.color;
 					ctx.beginPath();
 					ctx.moveTo(0, -p.size);
 					ctx.lineTo(p.size * 0.65, 0);
@@ -776,13 +933,22 @@ function playBossStageEffect(payload = {}) {
 					ctx.lineTo(-p.size * 0.65, 0);
 					ctx.closePath();
 					ctx.fill();
+					ctx.restore();
 				} else {
-					ctx.beginPath();
-					ctx.arc(0, 0, p.size * (1 - progress * 0.4), 0, Math.PI * 2);
-					ctx.fill();
+					const sprite = glowSprites.get(p.color);
+					const radius = p.size * (1 - progress * 0.4);
+					if (sprite) {
+						const drawSize = radius * 4.2;
+						ctx.drawImage(sprite, p.x - drawSize / 2, p.y - drawSize / 2, drawSize, drawSize);
+					} else {
+						ctx.fillStyle = p.color;
+						ctx.beginPath();
+						ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+						ctx.fill();
+					}
 				}
-				ctx.restore();
 			}
+			ctx.globalAlpha = 1;
 
 			if (elapsed < totalSec) {
 				rafId = win.requestAnimationFrame(renderFrame);
@@ -891,6 +1057,7 @@ async function handleBossDrop(actor) {
 
 	// Final stage completed -> boss is defeated!
 	if (boss.stage >= boss.maxStages) {
+		cancelPostTransitionCleanup(actor);
 		await actor.update(
 			{
 				[`flags.${MODULE_ID}.${BOSS_FLAG_KEY}`]: {
@@ -950,6 +1117,7 @@ async function handleBossDrop(actor) {
 	}
 
 	await clearDefeatedState(actor);
+	schedulePostTransitionCleanup(actor, nextStage);
 
 	broadcastBossStageEffect(actor, {
 		dropNumber: nextDrops,

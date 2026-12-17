@@ -87,7 +87,6 @@ function animateBarFill(fill, fromPct, toPct) {
 	fill.dataset.hpClass = dhdHpClass(toPct);
 	fill.style.transition = 'none';
 	setFillWidth(fill, fromPct);
-	void fill.getBoundingClientRect();
 	requestAnimationFrame(() => {
 		requestAnimationFrame(() => {
 			fill.style.transition = `width ${BAR_MOVE_MS}ms cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease`;

@@ -34,9 +34,34 @@ function createEffect() {
 	};
 }
 
+function canReconcile() {
+	return Boolean(
+		game.user?.isGM
+		&& game.users?.activeGM?.id === game.user.id
+		&& ['pf2e', 'sf2e'].includes(game.system?.id)
+	);
+}
+
+function actorNeedsReconciliation(actor, enabled) {
+	if (!actor?.items) return false;
+	let hasGlow = false;
+	let hasFire = false;
+	let glowCount = 0;
+	for (const item of actor.items) {
+		if (isFireGlow(item)) {
+			hasGlow = true;
+			glowCount += 1;
+		} else if (enabled && isPersistentFire(item)) {
+			hasFire = true;
+		}
+	}
+	const burning = enabled && hasFire;
+	if (burning) return glowCount !== 1;
+	return hasGlow;
+}
+
 async function reconcileActor(actor) {
-	if (!actor?.items || !game.user?.isGM || game.users?.activeGM?.id !== game.user.id) return;
-	if (!['pf2e', 'sf2e'].includes(game.system?.id)) return;
+	if (!actor?.items || !canReconcile()) return;
 	const effects = actor.items.filter(isFireGlow);
 	const burning = game.settings.get(MODULE_ID, 'fireGlows') && actor.items.some(isPersistentFire);
 	if (burning && effects.length === 0) {
@@ -49,7 +74,7 @@ async function reconcileActor(actor) {
 }
 
 function queueActor(actor) {
-	if (!actor?.uuid) return Promise.resolve();
+	if (!actor?.uuid || !canReconcile()) return Promise.resolve();
 	const previous = pending.get(actor.uuid) ?? Promise.resolve();
 	const task = previous.then(() => reconcileActor(actor)).catch((error) => {
 		console.error('PF2 Director | Fire Glows reconciliation failed', actor.name, error);
@@ -61,15 +86,37 @@ function queueActor(actor) {
 	return task;
 }
 
+function reconcileScene(scene) {
+	if (!canReconcile() || !scene?.tokens) return Promise.resolve();
+	const enabled = Boolean(game.settings.get(MODULE_ID, 'fireGlows'));
+	const tasks = [];
+	const seen = new Set();
+	for (const token of scene.tokens) {
+		const actor = token.actor;
+		if (!actor?.uuid || seen.has(actor.uuid)) continue;
+		seen.add(actor.uuid);
+		if (actorNeedsReconciliation(actor, enabled)) tasks.push(queueActor(actor));
+	}
+	return tasks.length ? Promise.all(tasks) : Promise.resolve();
+}
+
 function reconcileAll() {
-	const actors = new Map();
-	for (const actor of game.actors ?? []) actors.set(actor.uuid, actor);
+	if (!canReconcile()) return Promise.resolve();
+	const enabled = Boolean(game.settings.get(MODULE_ID, 'fireGlows'));
+	const seen = new Set();
+	const tasks = [];
+	const consider = (actor) => {
+		if (!actor?.uuid || seen.has(actor.uuid)) return;
+		seen.add(actor.uuid);
+		if (actorNeedsReconciliation(actor, enabled)) tasks.push(queueActor(actor));
+	};
+	for (const actor of game.actors ?? []) consider(actor);
 	for (const scene of game.scenes ?? []) {
 		for (const token of scene.tokens ?? []) {
-			if (token.actor) actors.set(token.actor.uuid, token.actor);
+			if (token.actor) consider(token.actor);
 		}
 	}
-	return Promise.all([...actors.values()].map(queueActor));
+	return tasks.length ? Promise.all(tasks) : Promise.resolve();
 }
 
 for (const hook of ['createItem', 'updateItem', 'deleteItem']) {
@@ -79,7 +126,7 @@ for (const hook of ['createItem', 'updateItem', 'deleteItem']) {
 	});
 }
 Hooks.once('ready', reconcileAll);
-Hooks.on('canvasReady', reconcileAll);
+Hooks.on('canvasReady', (canvasInstance) => reconcileScene(canvasInstance?.scene ?? globalThis.canvas?.scene));
 Hooks.on('createToken', (token) => queueActor(token.actor));
 Hooks.on('updateSetting', (setting) => {
 	if (setting.key === `${MODULE_ID}.fireGlows`) return reconcileAll();

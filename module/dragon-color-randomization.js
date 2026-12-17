@@ -69,59 +69,64 @@ function dragonType(actor) {
 async function loadDragonDisguises() {
 	const options = [];
 	const seenImages = new Set();
-	for (const pack of game.packs ?? []) {
-		if (!pack.documentName || !['Actor', 'NPC'].includes(pack.documentName)) continue;
+	const actorPacks = [...(game.packs ?? [])].filter((pack) => pack.documentName && ['Actor', 'NPC'].includes(pack.documentName));
+	const indexFields = [
+		'name',
+		'img',
+		'type',
+		'system.details.creatureType.value',
+		'system.details.type.value',
+		'system.traits.value',
+		'prototypeToken.texture.src',
+		'prototypeToken.texture.scaleX',
+		'prototypeToken.texture.scaleY',
+		'prototypeToken.ring.subject.texture',
+		'prototypeToken.ring.subject.scale',
+	];
+	const indexedPacks = await Promise.all(actorPacks.map(async (pack) => {
 		try {
-			const index = await pack.getIndex({
-				fields: [
-					'name',
-					'img',
-					'type',
-					'system.details.creatureType.value',
-					'system.details.type.value',
-					'system.traits.value',
-					'prototypeToken.texture.src',
-					'prototypeToken.texture.scaleX',
-					'prototypeToken.texture.scaleY',
-					'prototypeToken.ring.subject.texture',
-					'prototypeToken.ring.subject.scale',
-				],
-			});
-			for (const entry of index) {
-				const traits = entry.system?.traits?.value ?? entry['system.traits.value'] ?? [];
-				const type = entry.system?.details?.creatureType?.value ?? entry.system?.details?.creatureType ?? entry.system?.details?.type?.value ?? entry.system?.details?.type ?? '';
-				if (!/dragon/i.test(`${entry.name ?? ''} ${type} ${traits.join(' ')}`)) continue;
-				let img = entry.prototypeToken?.texture?.src ?? entry['prototypeToken.texture.src'];
-				let scaleX = entry.prototypeToken?.texture?.scaleX ?? entry['prototypeToken.texture.scaleX'];
-				let scaleY = entry.prototypeToken?.texture?.scaleY ?? entry['prototypeToken.texture.scaleY'];
-				let ringTexture = entry.prototypeToken?.ring?.subject?.texture ?? entry['prototypeToken.ring.subject.texture'];
-				let ringScale = entry.prototypeToken?.ring?.subject?.scale ?? entry['prototypeToken.ring.subject.scale'];
-				let actorImg = entry.img;
-				if (!hasUsableTokenArt(img) || scaleX === undefined || scaleY === undefined) {
-					const actorDocument = await pack.getDocument(entry._id);
-					img = actorDocument?.prototypeToken?.texture?.src ?? img;
-					scaleX = actorDocument?.prototypeToken?.texture?.scaleX ?? scaleX;
-					scaleY = actorDocument?.prototypeToken?.texture?.scaleY ?? scaleY;
-					ringTexture = actorDocument?.prototypeToken?.ring?.subject?.texture ?? ringTexture;
-					ringScale = actorDocument?.prototypeToken?.ring?.subject?.scale ?? ringScale;
-					actorImg = actorDocument?.img ?? actorImg;
-				}
-				if (!entry.name || !hasUsableTokenArt(img) || seenImages.has(img)) continue;
-				seenImages.add(img);
-				options.push({
-					name: entry.name,
-					img,
-					ringTexture: hasUsableTokenArt(ringTexture) ? ringTexture : null,
-					ringScale: Number.isFinite(Number(ringScale)) ? Number(ringScale) : 1,
-					scaleX: Number.isFinite(Number(scaleX)) ? Number(scaleX) : 1,
-					scaleY: Number.isFinite(Number(scaleY)) ? Number(scaleY) : 1,
-					actorImg: hasUsableTokenArt(actorImg) ? actorImg : img,
-					uuid: `Compendium.${pack.collection}.${entry._id}`,
-					id: entry._id,
-				});
-			}
+			const index = await pack.getIndex({ fields: indexFields });
+			return { pack, index };
 		} catch (error) {
 			console.debug(`PF2 Director | Could not inspect dragon compendium ${pack.collection}`, error);
+			return null;
+		}
+	}));
+	for (const item of indexedPacks) {
+		if (!item) continue;
+		const { pack, index } = item;
+		for (const entry of index) {
+			const traits = entry.system?.traits?.value ?? entry['system.traits.value'] ?? [];
+			const type = entry.system?.details?.creatureType?.value ?? entry.system?.details?.creatureType ?? entry.system?.details?.type?.value ?? entry.system?.details?.type ?? '';
+			if (!/dragon/i.test(`${entry.name ?? ''} ${type} ${traits.join(' ')}`)) continue;
+			let img = entry.prototypeToken?.texture?.src ?? entry['prototypeToken.texture.src'];
+			let scaleX = entry.prototypeToken?.texture?.scaleX ?? entry['prototypeToken.texture.scaleX'];
+			let scaleY = entry.prototypeToken?.texture?.scaleY ?? entry['prototypeToken.texture.scaleY'];
+			let ringTexture = entry.prototypeToken?.ring?.subject?.texture ?? entry['prototypeToken.ring.subject.texture'];
+			let ringScale = entry.prototypeToken?.ring?.subject?.scale ?? entry['prototypeToken.ring.subject.scale'];
+			let actorImg = entry.img;
+			if (!hasUsableTokenArt(img) || scaleX === undefined || scaleY === undefined) {
+				const actorDocument = await pack.getDocument(entry._id);
+				img = actorDocument?.prototypeToken?.texture?.src ?? img;
+				scaleX = actorDocument?.prototypeToken?.texture?.scaleX ?? scaleX;
+				scaleY = actorDocument?.prototypeToken?.texture?.scaleY ?? scaleY;
+				ringTexture = actorDocument?.prototypeToken?.ring?.subject?.texture ?? ringTexture;
+				ringScale = actorDocument?.prototypeToken?.ring?.subject?.scale ?? ringScale;
+				actorImg = actorDocument?.img ?? actorImg;
+			}
+			if (!entry.name || !hasUsableTokenArt(img) || seenImages.has(img)) continue;
+			seenImages.add(img);
+			options.push({
+				name: entry.name,
+				img,
+				ringTexture: hasUsableTokenArt(ringTexture) ? ringTexture : null,
+				ringScale: Number.isFinite(Number(ringScale)) ? Number(ringScale) : 1,
+				scaleX: Number.isFinite(Number(scaleX)) ? Number(scaleX) : 1,
+				scaleY: Number.isFinite(Number(scaleY)) ? Number(scaleY) : 1,
+				actorImg: hasUsableTokenArt(actorImg) ? actorImg : img,
+				uuid: `Compendium.${pack.collection}.${entry._id}`,
+				id: entry._id,
+			});
 		}
 	}
 	return options;

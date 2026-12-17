@@ -829,17 +829,37 @@ function getPendingToolbeltTargetSaves(root) {
 		.filter((row) => row.querySelector('[data-action="roll-save"], .target-header .controls .unknown'));
 }
 
-function waitForToolbeltTargetSaves(root) {
+function waitForToolbeltTargetSaves(root, timeoutMs = 120000) {
 	return new Promise((resolve) => {
+		if (getPendingToolbeltTargetSaves(root).length === 0) {
+			resolve(true);
+			return;
+		}
 		const observer = new MutationObserver(() => check());
+		let timeoutId = null;
 		const cleanup = () => {
 			observer.disconnect();
+			if (timeoutId !== null) {
+				window.clearTimeout(timeoutId);
+				timeoutId = null;
+			}
 		};
 		const check = () => {
-			if (getPendingToolbeltTargetSaves(root).length > 0) return;
+			if (!root.isConnected || getPendingToolbeltTargetSaves(root).length > 0) {
+				if (!root.isConnected) {
+					cleanup();
+					resolve(false);
+				}
+				return;
+			}
 			cleanup();
 			resolve(true);
 		};
+
+		timeoutId = window.setTimeout(() => {
+			cleanup();
+			resolve(false);
+		}, timeoutMs);
 
 		observer.observe(root, {
 			childList: true,

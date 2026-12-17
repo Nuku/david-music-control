@@ -333,9 +333,22 @@ async function findAtLevelPoison(level, exposure) {
 	});
 	if (!poisons.length) return null;
 	const atOrBelow = poisons.filter((entry) => Number(entry.system?.level?.value) <= level);
-	const candidates = atOrBelow.length
-		? atOrBelow.filter((entry) => Number(entry.system?.level?.value) === Math.max(...atOrBelow.map((item) => Number(item.system.level.value))))
-		: poisons.filter((entry) => Number(entry.system?.level?.value) === Math.min(...poisons.map((item) => Number(item.system.level.value))));
+	let targetLevel;
+	if (atOrBelow.length) {
+		targetLevel = -Infinity;
+		for (const item of atOrBelow) {
+			const val = Number(item.system?.level?.value);
+			if (val > targetLevel) targetLevel = val;
+		}
+	} else {
+		targetLevel = Infinity;
+		for (const item of poisons) {
+			const val = Number(item.system?.level?.value);
+			if (val < targetLevel) targetLevel = val;
+		}
+	}
+	const pool = atOrBelow.length ? atOrBelow : poisons;
+	const candidates = pool.filter((entry) => Number(entry.system?.level?.value) === targetLevel);
 	const selected = candidates[Math.floor(Math.random() * candidates.length)];
 	return selected ? pack.getDocument(selected._id) : null;
 }

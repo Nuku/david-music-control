@@ -15,15 +15,26 @@ function patchTab(tab, browser) {
 		resultsDescriptor = Object.getOwnPropertyDescriptor(current, 'results');
 	}
 	if (resultsDescriptor?.get && resultsDescriptor?.set) {
+		let cachedSource = null;
+		let cachedQuery = '';
+		let cachedFiltered = null;
 		Object.defineProperty(tab, 'results', {
 			configurable: true,
 			get() {
 				const results = resultsDescriptor.get.call(this);
 				if (this.tabName !== 'feat' && this.tabName !== 'campaignFeature') return results;
-				const query = this.filterData.requirementsQuery?.trim().toLocaleLowerCase(game.i18n.lang);
-				return query ? results.filter((entry) => browser.__requirementsByUuid.get(entry.uuid)?.includes(query)) : results;
+				const rawQuery = this.filterData.requirementsQuery;
+				if (!rawQuery || !rawQuery.trim()) return results;
+				const query = rawQuery.trim().toLocaleLowerCase(game.i18n.lang);
+				if (cachedSource === results && cachedQuery === query && cachedFiltered) return cachedFiltered;
+				cachedSource = results;
+				cachedQuery = query;
+				cachedFiltered = results.filter((entry) => browser.__requirementsByUuid.get(entry.uuid)?.includes(query));
+				return cachedFiltered;
 			},
 			set(value) {
+				cachedSource = null;
+				cachedFiltered = null;
 				resultsDescriptor.set.call(this, value);
 			}
 		});
@@ -62,11 +73,16 @@ function addRequirementsInput(app, element) {
 	traitSet.after(field);
 	const input = field.querySelector('input');
 	input.value = query;
+	let debounceTimer = null;
 	input.addEventListener('input', () => {
 		app.__requirementsQuery = input.value;
-		const filterData = foundry.utils.deepClone(app.activeTab.filterData);
-		filterData.requirementsQuery = app.__requirementsQuery;
-		app.activeTab.filterData = filterData;
+		if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+		debounceTimer = window.setTimeout(() => {
+			debounceTimer = null;
+			const filterData = foundry.utils.deepClone(app.activeTab.filterData);
+			filterData.requirementsQuery = app.__requirementsQuery;
+			app.activeTab.filterData = filterData;
+		}, 120);
 	});
 }
 
@@ -79,12 +95,17 @@ Hooks.once('ready', () => {
 	const loader = browser.packLoader;
 	const originalLoadPacks = loader.loadPacks;
 	loader.loadPacks = async function* (documentName, packs, fields, ...args) {
-		if (Array.isArray(fields)) {
+		const isItemPack = documentName === 'Item';
+		if (isItemPack && Array.isArray(fields)) {
 			if (!fields.includes('system.prerequisites.value')) fields = [...fields, 'system.prerequisites.value'];
 		}
 		for await (const result of originalLoadPacks.call(this, documentName, packs, fields, ...args)) {
-			for (const entry of result.index ?? []) {
-				browser.__requirementsByUuid.set(entry.uuid, itemRequirementsText(entry));
+			if (isItemPack) {
+				for (const entry of result.index ?? []) {
+					if (entry.type === 'feat' || entry.type === 'campaignFeature' || entry.system?.prerequisites?.value?.length) {
+						browser.__requirementsByUuid.set(entry.uuid, itemRequirementsText(entry));
+					}
+				}
 			}
 			yield result;
 		}
@@ -96,9 +117,25 @@ Hooks.once('ready', () => {
 		addRequirementsInput(app, element);
 		const root = element instanceof HTMLElement ? element : element?.[0];
 		if (root && !root.__pf2dRequirementsObserver) {
-			const observer = new MutationObserver(() => addRequirementsInput(app, root));
+			let scheduled = false;
+			const observer = new MutationObserver(() => {
+				if (scheduled) return;
+				scheduled = true;
+				requestAnimationFrame(() => {
+					scheduled = false;
+					if (root.isConnected) addRequirementsInput(app, root);
+				});
+			});
 			observer.observe(root, { childList: true, subtree: true });
 			root.__pf2dRequirementsObserver = observer;
+		}
+	});
+	Hooks.on('closeCompendiumBrowser', (app, element) => {
+		if (app !== browser) return;
+		const root = element instanceof HTMLElement ? element : element?.[0] ?? app.element?.[0] ?? app.element;
+		if (root?.__pf2dRequirementsObserver) {
+			root.__pf2dRequirementsObserver.disconnect();
+			delete root.__pf2dRequirementsObserver;
 		}
 	});
 });

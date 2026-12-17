@@ -82,19 +82,42 @@ function getHeroPointRate() {
 	return Math.max(1, Number(getSetting('villainPointHeroPointRate')) || 2);
 }
 
+let cachedStateRaw;
+let cachedStateParsed = null;
+
+function invalidateStateCache() {
+	cachedStateRaw = undefined;
+	cachedStateParsed = null;
+}
+
 function getState() {
 	const raw = getSetting('villainPointState');
-	if (raw && typeof raw === 'object' && !Array.isArray(raw)) return cloneState(raw);
-	if (typeof raw !== 'string' || !raw) return cloneState();
+	if (raw === cachedStateRaw && cachedStateParsed) return cloneState(cachedStateParsed);
+	if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+		cachedStateRaw = raw;
+		cachedStateParsed = cloneState(raw);
+		return cloneState(cachedStateParsed);
+	}
+	if (typeof raw !== 'string' || !raw) {
+		cachedStateRaw = raw;
+		cachedStateParsed = cloneState();
+		return cloneState(cachedStateParsed);
+	}
 	try {
-		return cloneState(JSON.parse(raw));
+		cachedStateRaw = raw;
+		cachedStateParsed = cloneState(JSON.parse(raw));
+		return cloneState(cachedStateParsed);
 	} catch (_error) {
 		return cloneState();
 	}
 }
 
 async function saveState(state) {
-	await setSetting('villainPointState', JSON.stringify(cloneState(state)));
+	const normalized = cloneState(state);
+	const serialized = JSON.stringify(normalized);
+	cachedStateRaw = serialized;
+	cachedStateParsed = normalized;
+	await setSetting('villainPointState', serialized);
 	refreshVillainPointWidget();
 }
 
@@ -105,8 +128,10 @@ function getMessageTimestamp(message) {
 }
 
 function getRecentMessages(limit = 5) {
-	return game.messages.contents
-		.slice()
+	const contents = game.messages?.contents ?? [];
+	const windowSize = Math.max(limit * 2, 10);
+	const tail = contents.length > windowSize ? contents.slice(-windowSize) : contents.slice();
+	return tail
 		.sort((a, b) => getMessageTimestamp(b) - getMessageTimestamp(a))
 		.slice(0, limit);
 }
@@ -591,7 +616,6 @@ function refreshVillainPointWidget() {
 	}
 
 	createVillainPointWidget();
-	updateVillainPointWidget();
 }
 
 function injectVillainRerollControl(message, root) {
@@ -773,13 +797,33 @@ async function resetVillainPointState() {
 	return nextState;
 }
 
+let lastTrackingPruneAt = 0;
+
+function pruneStaleTrackingEntries() {
+	const now = Date.now();
+	if (now - lastTrackingPruneAt < 10000) return;
+	if (!pendingVillainRerolls.length && !processedPointRerollMessages.size && !recentDetectedPointSpends.size) return;
+	lastTrackingPruneAt = now;
+	const cutoff = now - 30000;
+	for (let index = pendingVillainRerolls.length - 1; index >= 0; index -= 1) {
+		if ((pendingVillainRerolls[index]?.createdAt ?? 0) < cutoff) {
+			pendingVillainRerolls.splice(index, 1);
+		}
+	}
+	for (const [messageId, timestamp] of processedPointRerollMessages.entries()) {
+		if (timestamp < cutoff) processedPointRerollMessages.delete(messageId);
+	}
+	for (const [actorId, timestamp] of recentDetectedPointSpends.entries()) {
+		if (timestamp < cutoff) recentDetectedPointSpends.delete(actorId);
+	}
+}
+
 Hooks.on('preUpdateActor', (actor, changes) => {
 	rememberPriorPointValues(actor, changes);
 });
 
 Hooks.on('updateActor', (actor) => {
 	handlePointSpend(actor);
-	refreshVillainPointWidget();
 });
 
 Hooks.on('renderChatMessage', (message, html) => {
@@ -790,21 +834,28 @@ Hooks.on('renderChatMessage', (message, html) => {
 	injectVillainRerollControl(message, root.querySelector('.message-content') ?? root);
 });
 
-Hooks.on('createChatMessage', () => {
-	if (!isFeatureEnabled() || !game.user.isGM) return;
-	void maybeResetFromRecentMessages();
-});
-
 Hooks.on('createChatMessage', (message) => {
 	if (!isFeatureEnabled() || !game.user.isGM) return;
+	pruneStaleTrackingEntries();
+	void maybeResetFromRecentMessages();
 	void decorateVillainRerollMessage(message);
 	void maybeBackfillPointUseFromReroll(message);
 });
 
 Hooks.on('updateChatMessage', (message, changes) => {
 	if (!isFeatureEnabled() || !game.user.isGM) return;
+	pruneStaleTrackingEntries();
 	void handleUpdatedVillainRerollMessage(message, changes);
 	void maybeBackfillPointUseFromReroll(message);
+});
+
+Hooks.on('updateSetting', (setting) => {
+	if (setting?.key === `${MODULE_ID}.villainPointState`) {
+		invalidateStateCache();
+		refreshVillainPointWidget();
+	} else if (setting?.key === `${MODULE_ID}.enableVillainPoints`) {
+		refreshVillainPointWidget();
+	}
 });
 
 Hooks.on('renderSidebarTab', () => {
@@ -833,19 +884,4 @@ Hooks.once('ready', () => {
 	});
 
 	refreshVillainPointWidget();
-
-	window.setInterval(() => {
-		const cutoff = Date.now() - 30000;
-		for (let index = pendingVillainRerolls.length - 1; index >= 0; index -= 1) {
-			if ((pendingVillainRerolls[index]?.createdAt ?? 0) < cutoff) {
-				pendingVillainRerolls.splice(index, 1);
-			}
-		}
-		for (const [messageId, timestamp] of processedPointRerollMessages.entries()) {
-			if (timestamp < cutoff) processedPointRerollMessages.delete(messageId);
-		}
-		for (const [actorId, timestamp] of recentDetectedPointSpends.entries()) {
-			if (timestamp < cutoff) recentDetectedPointSpends.delete(actorId);
-		}
-	}, 10000);
 });

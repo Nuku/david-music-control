@@ -9,6 +9,7 @@ const WALL_CLEARANCE_PIXELS = 1;
 const CORNER_SOURCE_KEY = Symbol('pf2DirectorEnhancedVisionSources');
 const DEBUG_DATA_KEY = Symbol('pf2DirectorEnhancedVisionDebugData');
 let debugOverlay;
+let debugDrawRafId = null;
 
 function isEnabled() {
 	try {
@@ -42,13 +43,15 @@ function getCornerPoints(token) {
 	if (!rotation) return points;
 
 	const radians = (rotation * Math.PI) / 180;
+	const cos = Math.cos(radians);
+	const sin = Math.sin(radians);
 	const center = { x: x + width / 2, y: y + height / 2 };
 	return points.map((point) => {
 		const dx = point.x - center.x;
 		const dy = point.y - center.y;
 		return {
-			x: center.x + dx * Math.cos(radians) - dy * Math.sin(radians),
-			y: center.y + dx * Math.sin(radians) + dy * Math.cos(radians),
+			x: center.x + dx * cos - dy * sin,
+			y: center.y + dx * sin + dy * cos,
 		};
 	});
 }
@@ -91,6 +94,10 @@ function getWallSafeCornerPoint(token, center, corner) {
 }
 
 function clearDebugOverlay() {
+	if (debugDrawRafId !== null) {
+		cancelAnimationFrame(debugDrawRafId);
+		debugDrawRafId = null;
+	}
 	debugOverlay?.destroy?.();
 	debugOverlay = null;
 }
@@ -109,11 +116,15 @@ function drawDebugMarker(graphics, point, color, radius = 3) {
 	graphics.beginFill(color, 0.9).drawCircle(point.x, point.y, radius).endFill();
 }
 
-function drawDebugOverlay() {
-	clearDebugOverlay();
-	if (!isEnabled() || !isDebugEnabled()) return;
+function drawDebugOverlayNow() {
+	debugDrawRafId = null;
+	if (!isEnabled() || !isDebugEnabled()) {
+		if (debugOverlay) clearDebugOverlay();
+		return;
+	}
 	const graphics = getDebugOverlay();
 	if (!graphics) return;
+	graphics.clear();
 	for (const token of canvas?.tokens?.placeables ?? []) {
 		const debug = token[DEBUG_DATA_KEY];
 		if (!debug) continue;
@@ -128,6 +139,15 @@ function drawDebugOverlay() {
 			drawDebugMarker(graphics, entry.point, 0x33ff66, 3);
 		}
 	}
+}
+
+function scheduleDebugOverlayDraw() {
+	if (!isDebugEnabled()) {
+		if (debugOverlay) clearDebugOverlay();
+		return;
+	}
+	if (debugDrawRafId !== null) return;
+	debugDrawRafId = requestAnimationFrame(drawDebugOverlayNow);
 }
 
 function logDebugData(token, center, corners) {
@@ -164,21 +184,33 @@ function updateCornerSources(token) {
 		return;
 	}
 
-	const data = foundry.utils.deepClone(vision.data ?? {});
+	const baseData = vision.data ?? {};
 	const center = getTokenCenter(token);
 	const corners = getCornerPoints(token).map((corner) => ({
 		corner,
 		...getWallSafeCornerPoint(token, center, corner),
 	}));
-	token[DEBUG_DATA_KEY] = { center, corners };
-	logDebugData(token, center, corners);
-	drawDebugOverlay();
-	const points = corners.map((entry) => entry.point);
-	vision.initialize({ ...data, x: points[0].x, y: points[0].y });
+	if (isDebugEnabled()) {
+		token[DEBUG_DATA_KEY] = { center, corners };
+		logDebugData(token, center, corners);
+		scheduleDebugOverlayDraw();
+	} else if (debugOverlay) {
+		clearDebugOverlay();
+	}
+
+	// Deduplicate collapsed viewpoints (e.g. multiple corners clamped to the same wall/center)
+	const uniquePoints = [];
+	for (const entry of corners) {
+		const p = entry.point;
+		const duplicate = uniquePoints.some((existing) => Math.abs(existing.x - p.x) < 0.5 && Math.abs(existing.y - p.y) < 0.5);
+		if (!duplicate) uniquePoints.push(p);
+	}
+
+	vision.initialize({ ...baseData, x: uniquePoints[0].x, y: uniquePoints[0].y });
 	const sources = token[CORNER_SOURCE_KEY] ?? [];
-	for (let index = 0; index < CORNER_SOURCE_COUNT; index += 1) {
-		const point = points[index + 1];
-		const sourceData = { ...data, x: point.x, y: point.y };
+	const neededExtras = Math.min(CORNER_SOURCE_COUNT, uniquePoints.length - 1);
+	for (let index = 0; index < neededExtras; index += 1) {
+		const point = uniquePoints[index + 1];
 		let source = sources[index];
 		if (!source) {
 			const PointVisionSource = foundry.canvas.sources?.PointVisionSource;
@@ -189,9 +221,17 @@ function updateCornerSources(token) {
 			});
 			sources[index] = source;
 		}
-		source.initialize(sourceData);
+		source.initialize({ ...baseData, x: point.x, y: point.y });
 		if (!source.attached) source.add();
 	}
+	for (let index = neededExtras; index < sources.length; index += 1) {
+		try {
+			sources[index]?.destroy();
+		} catch (error) {
+			console.warn(`[${MODULE_ID}] Failed to destroy an unused Enhanced Vision source`, error);
+		}
+	}
+	sources.length = neededExtras;
 	token[CORNER_SOURCE_KEY] = sources;
 }
 
@@ -215,5 +255,11 @@ Hooks.on('canvasTearDown', clearDebugOverlay);
 
 Hooks.on('canvasReady', () => {
 	if (!isEnabled()) return;
-	for (const token of canvas.tokens?.placeables ?? []) token.initializeVisionSource?.();
+	for (const token of canvas.tokens?.placeables ?? []) {
+		if (token.vision && !token[CORNER_SOURCE_KEY]) token.initializeVisionSource?.();
+	}
+});
+
+Hooks.on('updateSetting', (setting) => {
+	if (setting?.key === `${MODULE_ID}.enhancedVisionDebug`) scheduleDebugOverlayDraw();
 });

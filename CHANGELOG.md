@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.177] - 2026-12-17
+
+### Fixed
+
+- **Multi-Stage Bosses** now clears all persistent damage conditions (regardless of damage-type slug variant, origin, or granting effect) when transitioning to a new stage.
+- **Multi-Stage Bosses** now waits 500ms after entering Stage 2 or Stage 3 and strips `Prone`, `Dying`, `Wounded`, and `Dead` (including combatant defeated state, token status overlays, and any `Wounded` re-applied when `Dying` is removed) so the boss is ready to continue.
+
 ## [2.5.176] - 2026-12-15
 
 ### Fixed
