@@ -1,4 +1,5 @@
 import {
+	isSounderHandlingCombat,
 	parseMusic,
 	resolveEncounterMusic,
 	updateCombatMusic,
@@ -305,6 +306,7 @@ function resourceTracker(actor) {
 	// If this token is a Combat Theme token, re-evaluate which theme track should
 	// be playing whenever their resource (e.g. HP) changes — even mid-turn.
 	if (getEffectiveTokenMusicFlag(token, 'combatTheme') && !combat.getFlag(MODULE_ID, 'overrideMusic')) {
+		if (isSounderHandlingCombat(combat)) return;
 		const encounterMusic = resolveEncounterMusic(combat);
 		if (!encounterMusic) return;
 
@@ -324,9 +326,9 @@ function resourceTracker(actor) {
 	// Original behaviour: update music if this token currently owns the combat music.
 	const musicToken = combat.getFlag(MODULE_ID, 'token');
 	if (!musicToken || musicToken !== token.id) return;
-	if (combat.getFlag(MODULE_ID, 'token') !== token.id) return;
+	if (isSounderHandlingCombat(combat) && getEffectiveTokenMusicFlag(token, 'turnOnly') !== true) return;
 	const music = getTokenMusic(token);
-	if (music) updateCombatMusic(combat, music);
+	if (music) updateCombatMusic(combat, music, token.id);
 }
 
 export function getTokenMusic(token) {

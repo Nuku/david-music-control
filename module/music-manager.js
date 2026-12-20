@@ -2,9 +2,99 @@ import { getSetting, MODULE_ID } from './settings.js';
 import { getEffectiveTokenMusicFlag, getTokenMusic } from './token.js';
 
 const VICTORY_FIREWORKS_SOCKET_TYPE = 'victoryFireworks';
+const SOUNDER_MODULE_ID = 'sounder';
 
 function getModuleSocketEvent() {
 	return `module.${MODULE_ID}`;
+}
+
+/* -------------------------------------------- */
+/*  Sounder interoperability                    */
+/* -------------------------------------------- */
+
+function getSounderModule() {
+	return game.modules?.get?.(SOUNDER_MODULE_ID) ?? null;
+}
+
+function getSounderSetting(key) {
+	try {
+		return game.settings?.get?.(SOUNDER_MODULE_ID, key);
+	} catch {
+		return undefined;
+	}
+}
+
+function getSounderActiveState() {
+	const sounder = getSounderModule();
+	if (!sounder?.active) return null;
+	try {
+		return sounder.api?.active?.() ?? getSounderSetting('activeState') ?? null;
+	} catch {
+		return getSounderSetting('activeState') ?? null;
+	}
+}
+
+function hasSounderCombatMusicConfigured() {
+	const combatPlaylistId = getSounderSetting('combatPlaylist');
+	if (combatPlaylistId && game.playlists?.get?.(combatPlaylistId)) return true;
+
+	const combatSoundscapeId = getSounderSetting('combatSoundscape');
+	if (combatSoundscapeId) {
+		let soundscapes = null;
+		try {
+			soundscapes = getSounderModule()?.api?.list?.() ?? getSounderSetting('soundscapes');
+		} catch {
+			soundscapes = getSounderSetting('soundscapes');
+		}
+		if (Array.isArray(soundscapes) && soundscapes.some((s) => s?.id === combatSoundscapeId)) return true;
+	}
+
+	const directorMode = getSounderSetting('directorMode');
+	if (directorMode && directorMode !== 'off') return true;
+
+	return false;
+}
+
+export function isSounderHandlingCombat(combat = game.combat) {
+	const sounder = getSounderModule();
+	if (!sounder?.active) return false;
+	if (getSounderActiveState()?.combat) return true;
+	if (combat?.getFlag?.(SOUNDER_MODULE_ID, 'directorStage')) return true;
+	if (getSounderSetting('combatAutomation') && hasSounderCombatMusicConfigured()) return true;
+	return false;
+}
+
+function isMusicChannelSound(sound, playlist = sound?.parent) {
+	return (sound?.channel || playlist?.channel || 'music') === 'music';
+}
+
+function getPlayingMusicChannelSounds(excludeMusic = '') {
+	const playing = [];
+	for (const playlist of game.playlists?.playing ?? []) {
+		for (const sound of playlist.sounds?.contents ?? []) {
+			if (!sound.playing) continue;
+			if (!isMusicChannelSound(sound, playlist)) continue;
+			if (excludeMusic && stringifyMusic(sound) === excludeMusic) continue;
+			playing.push(sound);
+		}
+	}
+	return playing;
+}
+
+function getTurnOnlyTokenMusic(token) {
+	if (!token) return null;
+	if (getEffectiveTokenMusicFlag(token, 'turnOnly') !== true) return null;
+	return getTokenMusic(token) || null;
+}
+
+async function waitForSounderCombatStart(combat, { timeoutMs = 600, intervalMs = 50 } = {}) {
+	if (getSounderActiveState()?.combat && getPlayingMusicChannelSounds().length > 0) return;
+	const deadline = Date.now() + timeoutMs;
+	while (Date.now() < deadline) {
+		await new Promise((resolve) => setTimeout(resolve, intervalMs));
+		if (!combat?.started) return;
+		if (getSounderActiveState()?.combat && getPlayingMusicChannelSounds().length > 0) return;
+	}
 }
 
 /* -------------------------------------------- */
@@ -153,6 +243,47 @@ export async function updateTurnMusic(combat, changes) {
 	if (!combat.started) return;
 
 	const combatantToken = combat.combatant?.token ?? null;
+	const sounderActive = isSounderHandlingCombat(combat);
+
+	// ── Sounder coexistence mode ──
+	// Let Sounder manage general combat music; only interrupt for turn-only actor tracks.
+	if (sounderActive) {
+		const turnMusic = getTurnOnlyTokenMusic(combatantToken);
+		if (turnMusic) {
+			const wasInterrupted = combat.getFlag(MODULE_ID, 'encounterInterrupted');
+			if (!wasInterrupted) {
+				const sounderTracks = getPlayingMusicChannelSounds(turnMusic);
+				const pausedIds = sounderTracks.map((s) => stringifyMusic(s));
+				for (const track of sounderTracks) await pauseSound(track);
+				await combat.setFlag(MODULE_ID, 'encounterInterrupted', true);
+				await combat.setFlag(MODULE_ID, 'pausedSounderMusic', pausedIds);
+			}
+			await switchTo(combat, turnMusic, combatantToken.id, { pausePrevious: getSetting('pauseTrack') });
+			return;
+		}
+
+		const wasInterrupted = combat.getFlag(MODULE_ID, 'encounterInterrupted');
+		if (wasInterrupted) {
+			const currentMusic = getCurrentMusic(combat);
+			if (currentMusic) {
+				const currentSound = parseMusic(currentMusic);
+				if (!('error' in currentSound)) {
+					if (getSetting('pauseTrack')) await pauseSound(currentSound);
+					else await stopSound(currentSound);
+				}
+			}
+			combat._combatMusic = '';
+			setCombatMusic(null, combat, '');
+
+			const pausedSounderMusic = combat.getFlag(MODULE_ID, 'pausedSounderMusic') ?? [];
+			if (pausedSounderMusic.length > 0 && getPlayingMusicChannelSounds().length === 0) {
+				await resumeSavedMusic(pausedSounderMusic);
+			}
+			await combat.setFlag(MODULE_ID, 'encounterInterrupted', false);
+			await combat.unsetFlag(MODULE_ID, 'pausedSounderMusic');
+		}
+		return;
+	}
 
 	// ── Step 1: Does the current combatant have active personal music? ──
 	const turnMusic = combatantToken ? getTokenMusic(combatantToken) : null;
@@ -268,6 +399,14 @@ export function resolveEncounterMusic(combat) {
 
 async function playCombatMusic(combat) {
 	await stopCombatComingMusic(combat);
+	if (isSounderHandlingCombat(combat)) {
+		const initialToken = combat.combatant?.token ?? null;
+		if (!getTurnOnlyTokenMusic(initialToken)) return;
+		await waitForSounderCombatStart(combat);
+		if (!combat.started || combat.combatant?.token?.id !== initialToken.id) return;
+		await updateTurnMusic(combat);
+		return;
+	}
 	if (getSetting('pauseAmbience')) await pauseAllMusic(combat);
 	await updateTurnMusic(combat);
 }
@@ -329,6 +468,7 @@ async function resumePlaylists(combat) {
 		await resumeSavedMusic(combat.getFlag(MODULE_ID, 'preCombatMusic') ?? []);
 		return;
 	}
+	const sounderActive = isSounderHandlingCombat(combat);
 	const victoryMusic = pendingVictoryMusic;
 	pendingVictoryMusic = null;
 	triggerVictoryFireworks(combat);
@@ -340,6 +480,9 @@ async function resumePlaylists(combat) {
 		if (!('error' in sound)) await stopSound(sound);
 	}
 	combat._combatMusic = '';
+
+	// When Sounder owns combat music, let Sounder restore pre-combat audio.
+	if (sounderActive) return;
 
 	// Play victory music if set, otherwise resume pre-combat music.
 	const preCombatMusic = combat.getFlag(MODULE_ID, 'preCombatMusic') ?? [];

@@ -1,6 +1,23 @@
 # Changelog
 
+## [2.5.178] - 2026-12-20
+
+### Added
+
+- **Sounder Combat Music Coexistence**: When the [Sounder](https://github.com/roileaf/sounder) module is active and handling combat music, PF2 Director now defers general combat music, trait rules, combat themes, and pre/post-combat audio restoration to Sounder. Actors configured with **Turn Only** music still interrupt Sounder's combat music on their turn (pausing Sounder's music-channel tracks without touching ambience) and resume Sounder's combat music when their turn ends. When Sounder is disabled or not handling combat audio, PF2 Director behaves identically to before.
+
 ## [2.5.177] - 2026-12-17
+
+### Changed
+
+- **CPU & Performance Optimizations** across multiple modules to reduce continuous main-thread and rendering load:
+  - **Detected Token Image** no longer hooks `Token.prototype.render` every animation frame; it now updates on visibility/token/setting refresh events with cached settings.
+  - **Creature Ambience** pathfinding now uses a binary min-heap, integer node keys, a spatial wall index with bounding-box culling, distance bounds, and per-cycle listener deduplication instead of unbounded linear-scan A\* over all scene walls.
+  - **Enhanced Vision** avoids redundant `canvasReady` re-initialization, replaces deep cloning with shallow copies, deduplicates collapsed corner viewpoints, and debounces debug overlay redraws.
+  - **Fire Glows** scopes `canvasReady` reconciliation to the active scene and exits early on non-GM/unsupported clients.
+  - **Villain Points** checks only the tail of the chat log instead of copying and sorting all chat messages on every post, caches parsed state, avoids redundant widget redraws on unrelated actor updates, and replaces its background `setInterval` with lazy cleanup.
+  - **Compendium Prerequisites Filter** memoizes filtered results, debounces search input, limits indexing to `Item` packs, coalesces DOM observer callbacks per frame, and disconnects the observer when the browser closes.
+  - **Animations & Hooks**: Replaced per-particle `shadowBlur` in **Multi-Stage Bosses** with pre-rendered glow sprites; switched **Dramatic Health Display** shimmer to GPU-composited `transform` and removed a forced reflow; cached scroll height in **End Credits** instead of reading `offsetHeight` every frame; removed full-viewport `backdrop-filter: blur()` from the **Villain Points** doom overlay; deduplicated **Downgrade Feature Save Crit Successes** render hooks; added a timeout to **Chat Roll Type** save observers; filtered `updateToken` movement drags in **Combat Music**; parallelized **Dragon Color Randomization** compendium index loads; and eliminated an O(N²) level filter in **Randomly Locked Doors**.
 
 ### Fixed
 
