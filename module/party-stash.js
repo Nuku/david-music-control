@@ -49,23 +49,52 @@ async function usePartyStash(app, event) {
 		return;
 	}
 	if (store.recipient?.id === party.id) return;
+	const target = (app.tokenUuid ? foundry.utils.fromUuidSync?.(app.tokenUuid) : null) ?? app.merchant;
 	await app.close();
-	return game.itempiles.API.renderItemPileInterface(app.merchant, { inspectingTarget: party });
+	return game.itempiles.API.renderItemPileInterface(target, { inspectingTarget: party });
 }
 
 function addMerchantPartyStashButton(app, buttons) {
 	if (!stashEnabled() || !app?.merchant || app.merchant.type === 'party') return;
+	if (!Array.isArray(buttons)) return;
 	if (buttons.some((button) => button.class === 'dmc-party-stash-merchant-btn')) return;
 
 	const partyStashButton = {
 		label: 'Use Party Stash',
 		class: 'dmc-party-stash-merchant-btn',
 		icon: 'fas fa-coins',
-		onclick: ({ event }) => usePartyStash(app, event),
+		onclick: (arg) => usePartyStash(app, arg?.event ?? arg),
 	};
 	const closeIndex = buttons.findIndex((button) => button.class === 'close');
 	buttons.splice(closeIndex < 0 ? buttons.length : closeIndex, 0, partyStashButton);
 }
 
+function addMerchantPartyStashControl(app, controls) {
+	if (!stashEnabled() || !app?.merchant || app.merchant.type === 'party') return;
+	if (!Array.isArray(controls)) return;
+	if (controls.some((control) => control.action === 'dmcUsePartyStash' || control.class === 'dmc-party-stash-merchant-btn')) return;
+
+	controls.push({
+		label: 'Use Party Stash',
+		icon: 'fas fa-coins',
+		class: 'dmc-party-stash-merchant-btn',
+		action: 'dmcUsePartyStash',
+		onClick: (event) => usePartyStash(app, event),
+	});
+}
+
 Hooks.once('ready', restoreLegacyPartyMerchant);
-Hooks.on('getApplicationHeaderButtons', addMerchantPartyStashButton);
+for (const hookName of [
+	'getApplicationHeaderButtons',
+	'getApplicationV1HeaderButtons',
+	'getMerchantAppHeaderButtons',
+	'getSvelteApplicationHeaderButtons',
+]) {
+	Hooks.on(hookName, addMerchantPartyStashButton);
+}
+for (const hookName of [
+	'getHeaderControlsMerchantApp',
+	'getHeaderControlsApplicationV2',
+]) {
+	Hooks.on(hookName, addMerchantPartyStashControl);
+}

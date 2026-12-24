@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.179] - 2026-12-23
+
+### Fixed
+
+- **Item Piles Party Stash**: Fixed the **Use Party Stash** merchant header button not appearing on Foundry V14 by registering `getApplicationV1HeaderButtons`, `getMerchantAppHeaderButtons`, `getSvelteApplicationHeaderButtons`, and ApplicationV2 header-control hooks alongside `getApplicationHeaderButtons`, handling both `{ event }` and `event` click arguments, and preserving `app.tokenUuid` when reopening placed-token merchants in Item Piles 3.4+.
+
 ## [2.5.178] - 2026-12-20
 
 ### Added
