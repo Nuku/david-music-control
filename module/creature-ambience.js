@@ -1112,7 +1112,7 @@ function prepareSceneConfig() {
 	const originalRenderHTML = sceneConfigClass.prototype._renderHTML;
 	sceneConfigClass.prototype._renderHTML = async function (...args) {
 		const rendered = await originalRenderHTML.apply(this, args);
-		return appendSceneCreatureSoundsSetting(rendered, this.document);
+		return appendSceneCreatureSoundsSetting(appendRandomDoorLockSetting(rendered, this.document), this.document);
 	};
 }
 

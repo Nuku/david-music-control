@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.5.181] - 2026-12-25
+
+### Changed
+
+- **libWrapper Integration**: Updated **Enhanced Vision** (`CONFIG.Token.objectClass.prototype.initializeVisionSource`) and **Dragon Color Randomization** (`CONFIG.Token.documentClass.prototype.applyActiveEffects` on V14 / `prepareBaseData` on V13) to register via `libWrapper` on `setup` when available (with direct prototype fallbacks).
+
+### Fixed
+
+- **Scene Config Fallback**: Fixed the non-`libWrapper` fallback in **Creature Ambience** to also append the **Randomly Locked Doors** scene setting.
+
 ## [2.5.180] - 2026-12-25
 
 ### Fixed

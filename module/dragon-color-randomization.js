@@ -15,46 +15,66 @@ function hasUsableTokenArt(src) {
 	return !/(?:^|\/)(?:default-icons|icons\/svg)\//i.test(src.trim());
 }
 
-Hooks.once('init', () => {
+const TOKEN_WRAPPED = Symbol.for(`${MODULE_ID}.dragonColorTokenPrep`);
+
+function applyDragonActiveEffects(wrapped, phase, ...args) {
+	const moduleFlags = this._source.flags?.[MODULE_ID];
+	const effects = this.actor?.tokenActiveEffectChanges;
+	const changes = effects?.[phase];
+	if (!changes?.length || !moduleFlags?.[imageFlag]) {
+		return wrapped.call(this, phase, ...args);
+	}
+
+	// V14 applies TokenImage rules after loading the scene token's saved art.
+	// Keep the suppression local to this token, including when its actor is shared.
+	effects[phase] = changes.filter(({ key }) => !artOverrideKeys.has(key) && !key?.startsWith?.('ring.subject.'));
+	try {
+		return wrapped.call(this, phase, ...args);
+	} finally {
+		effects[phase] = changes;
+	}
+}
+
+function prepareDragonBaseData(wrapped, ...args) {
+	const source = this._source;
+	const tokenOverrides = source.flags?.[MODULE_ID]?.[imageFlag] && this.actor?.synthetics?.tokenOverrides;
+	if (!tokenOverrides) return wrapped.apply(this, args);
+
+	// V13 reads these same appearance overrides during base data preparation.
+	const synthetics = this.actor.synthetics;
+	const { texture, ring, ...otherOverrides } = tokenOverrides;
+	synthetics.tokenOverrides = otherOverrides;
+	try {
+		return wrapped.apply(this, args);
+	} finally {
+		synthetics.tokenOverrides = tokenOverrides;
+	}
+}
+
+Hooks.once('setup', () => {
 	if (!['pf2e', 'sf2e'].includes(game.system.id)) return;
-	const prototype = CONFIG.Token.documentClass.prototype;
-	const applyActiveEffects = prototype.applyActiveEffects;
-	if (typeof applyActiveEffects === 'function') {
-		prototype.applyActiveEffects = function (phase, ...args) {
-			const moduleFlags = this._source.flags?.[MODULE_ID];
-			const effects = this.actor?.tokenActiveEffectChanges;
-			const changes = effects?.[phase];
-			if (!changes?.length || !moduleFlags?.[imageFlag]) {
-				return applyActiveEffects.call(this, phase, ...args);
-			}
+	const prototype = CONFIG.Token?.documentClass?.prototype;
+	if (!prototype || prototype[TOKEN_WRAPPED]) return;
 
-			// V14 applies TokenImage rules after loading the scene token's saved art.
-			// Keep the suppression local to this token, including when its actor is shared.
-			effects[phase] = changes.filter(({ key }) => !artOverrideKeys.has(key) && !key?.startsWith?.('ring.subject.'));
-			try {
-				return applyActiveEffects.call(this, phase, ...args);
-			} finally {
-				effects[phase] = changes;
-			}
-		};
+	const useActiveEffects = typeof prototype.applyActiveEffects === 'function';
+	const methodName = useActiveEffects ? 'applyActiveEffects' : 'prepareBaseData';
+	const wrapper = useActiveEffects ? applyDragonActiveEffects : prepareDragonBaseData;
+	if (typeof prototype[methodName] !== 'function') return;
+
+	if (globalThis.libWrapper?.register) {
+		globalThis.libWrapper.register(
+			MODULE_ID,
+			`CONFIG.Token.documentClass.prototype.${methodName}`,
+			wrapper,
+			'WRAPPER',
+		);
 	} else {
-		const prepareBaseData = prototype.prepareBaseData;
-		prototype.prepareBaseData = function (...args) {
-			const source = this._source;
-			const tokenOverrides = source.flags?.[MODULE_ID]?.[imageFlag] && this.actor?.synthetics?.tokenOverrides;
-			if (!tokenOverrides) return prepareBaseData.apply(this, args);
-
-			// V13 reads these same appearance overrides during base data preparation.
-			const synthetics = this.actor.synthetics;
-			const { texture, ring, ...otherOverrides } = tokenOverrides;
-			synthetics.tokenOverrides = otherOverrides;
-			try {
-				return prepareBaseData.apply(this, args);
-			} finally {
-				synthetics.tokenOverrides = tokenOverrides;
-			}
+		const original = prototype[methodName];
+		prototype[methodName] = function (...args) {
+			return wrapper.call(this, original, ...args);
 		};
 	}
+	Object.defineProperty(prototype, TOKEN_WRAPPED, { value: true });
 });
 
 function dragonType(actor) {

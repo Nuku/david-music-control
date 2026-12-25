@@ -235,20 +235,34 @@ function updateCornerSources(token) {
 	token[CORNER_SOURCE_KEY] = sources;
 }
 
-Hooks.once('init', () => {
-	const TokenClass = CONFIG.Token?.objectClass;
-	if (!TokenClass?.prototype?.initializeVisionSource) {
+const VISION_WRAPPED = Symbol.for(`${MODULE_ID}.enhancedVisionInitialize`);
+const VISION_SOURCE_TARGET = 'CONFIG.Token.objectClass.prototype.initializeVisionSource';
+
+function enhancedVisionInitialize(wrapped, ...args) {
+	const options = args[0] ?? {};
+	if (options.deleted) destroyCornerSources(this);
+	const result = wrapped.apply(this, args);
+	if (!options.deleted) updateCornerSources(this);
+	return result;
+}
+
+Hooks.once('setup', () => {
+	const prototype = CONFIG.Token?.objectClass?.prototype;
+	if (!prototype?.initializeVisionSource) {
 		console.warn(`[${MODULE_ID}] Enhanced Vision could not find the Token vision lifecycle.`);
 		return;
 	}
+	if (prototype[VISION_WRAPPED]) return;
 
-	const originalInitializeVisionSource = TokenClass.prototype.initializeVisionSource;
-	TokenClass.prototype.initializeVisionSource = function enhancedVisionInitialize(options = {}) {
-		if (options.deleted) destroyCornerSources(this);
-		const result = originalInitializeVisionSource.call(this, options);
-	if (!options.deleted) updateCornerSources(this);
-		return result;
-	};
+	if (globalThis.libWrapper?.register) {
+		globalThis.libWrapper.register(MODULE_ID, VISION_SOURCE_TARGET, enhancedVisionInitialize, 'WRAPPER');
+	} else {
+		const originalInitializeVisionSource = prototype.initializeVisionSource;
+		prototype.initializeVisionSource = function (...args) {
+			return enhancedVisionInitialize.call(this, originalInitializeVisionSource, ...args);
+		};
+	}
+	Object.defineProperty(prototype, VISION_WRAPPED, { value: true });
 });
 
 Hooks.on('canvasTearDown', clearDebugOverlay);
