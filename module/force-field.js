@@ -21,6 +21,8 @@ const DAMAGE_TYPES = new Set([
 	'positive', 'negative', 'vitality', 'void', 'plasma', 'radiation',
 ]);
 const WRAPPED = Symbol.for(`${MODULE_ID}.forceFieldApplyDamage`);
+const APPLY_DAMAGE_TARGET = 'CONFIG.Actor.documentClass.prototype.applyDamage';
+const SUPPORTED_ACTOR_TYPES = new Set(['character', 'npc', 'hazard']);
 
 function supportsForceField() {
 	return ['pf2e', 'sf2e'].includes(game.system?.id);
@@ -93,57 +95,65 @@ async function announceAbsorption(actor, absorbed, remainingDamage, fieldHP, max
 	});
 }
 
-function installDamageHandling() {
-	const classes = CONFIG.PF2E?.Actor?.documentClasses ?? {};
-	const prototypes = new Set(['character', 'npc', 'hazard'].map((type) => classes[type]?.prototype).filter(Boolean));
-	for (const prototype of prototypes) {
-		if (prototype[WRAPPED] || typeof prototype.applyDamage !== 'function') continue;
-		const original = prototype.applyDamage;
-		prototype.applyDamage = async function (args) {
-			const effect = supportsForceField() ? getForceField(this) : null;
-			const instances = args?.damage?.instances;
-			const badgeValue = Number(effect?.system?.badge?.value ?? 0);
-			if (!effect || !Array.isArray(instances) || badgeValue <= 0) return original.call(this, args);
+async function applyForceFieldDamage(wrapped, ...callArgs) {
+	const [args] = callArgs;
+	const effect = supportsForceField() && SUPPORTED_ACTOR_TYPES.has(this?.type) ? getForceField(this) : null;
+	const instances = args?.damage?.instances;
+	const badgeValue = Number(effect?.system?.badge?.value ?? 0);
+	if (!effect || !Array.isArray(instances) || badgeValue <= 0) return wrapped.apply(this, callArgs);
 
-			await rememberMaximum(effect);
-			const originalTotals = new Map(instances.map((instance) => [instance, instance._total]));
-			const originalTotal = Number(args.damage.total ?? args.damage._total ?? 0);
-			const maximumHP = maximumFor(effect) ?? badgeValue;
-			const updatedTotals = new Map();
-			let absorbed = 0;
-			for (const instance of instances) {
-				const amount = Math.max(0, Math.floor(Number(instance._total) || 0));
-				if (!DAMAGE_TYPES.has(instance.type) || amount <= 0) continue;
-				const remaining = badgeValue - absorbed;
-				if (remaining <= 0) continue;
-				const blocked = Math.min(amount, remaining);
-				absorbed += blocked;
-				updatedTotals.set(instance, amount - blocked);
-			}
-			if (absorbed <= 0) return original.call(this, args);
-
-			const remainingInstances = instances.filter((instance) => Number(updatedTotals.get(instance) ?? instance._total) > 0);
-			const remainingDamage = remainingInstances.reduce((total, instance) => total + Number(updatedTotals.get(instance) ?? instance._total), 0);
-			try {
-				await effect.update({ 'system.badge.value': badgeValue - absorbed });
-				for (const [instance, total] of updatedTotals) instance._total = total;
-				args.damage._total = remainingDamage;
-				Hooks.callAll('pf2-director.forceFieldDamaged', {
-					actor: this,
-					effect,
-					absorbed,
-					remaining: badgeValue - absorbed,
-				});
-				const result = await original.call(this, args);
-				await announceAbsorption(this, absorbed, remainingDamage, badgeValue - absorbed, maximumHP);
-				return result;
-			} finally {
-				for (const [instance, total] of originalTotals) instance._total = total;
-				args.damage._total = originalTotal;
-			}
-		};
-		Object.defineProperty(prototype, WRAPPED, { value: true });
+	await rememberMaximum(effect);
+	const originalTotals = new Map(instances.map((instance) => [instance, instance._total]));
+	const originalTotal = Number(args.damage.total ?? args.damage._total ?? 0);
+	const maximumHP = maximumFor(effect) ?? badgeValue;
+	const updatedTotals = new Map();
+	let absorbed = 0;
+	for (const instance of instances) {
+		const amount = Math.max(0, Math.floor(Number(instance._total) || 0));
+		if (!DAMAGE_TYPES.has(instance.type) || amount <= 0) continue;
+		const remaining = badgeValue - absorbed;
+		if (remaining <= 0) continue;
+		const blocked = Math.min(amount, remaining);
+		absorbed += blocked;
+		updatedTotals.set(instance, amount - blocked);
 	}
+	if (absorbed <= 0) return wrapped.apply(this, callArgs);
+
+	const remainingInstances = instances.filter((instance) => Number(updatedTotals.get(instance) ?? instance._total) > 0);
+	const remainingDamage = remainingInstances.reduce((total, instance) => total + Number(updatedTotals.get(instance) ?? instance._total), 0);
+	try {
+		await effect.update({ 'system.badge.value': badgeValue - absorbed });
+		for (const [instance, total] of updatedTotals) instance._total = total;
+		args.damage._total = remainingDamage;
+		Hooks.callAll('pf2-director.forceFieldDamaged', {
+			actor: this,
+			effect,
+			absorbed,
+			remaining: badgeValue - absorbed,
+		});
+		const result = await wrapped.apply(this, callArgs);
+		await announceAbsorption(this, absorbed, remainingDamage, badgeValue - absorbed, maximumHP);
+		return result;
+	} finally {
+		for (const [instance, total] of originalTotals) instance._total = total;
+		args.damage._total = originalTotal;
+	}
+}
+
+function installDamageHandling() {
+	if (!supportsForceField()) return;
+	const prototype = CONFIG.Actor?.documentClass?.prototype;
+	if (!prototype || prototype[WRAPPED] || typeof prototype.applyDamage !== 'function') return;
+
+	if (globalThis.libWrapper?.register) {
+		globalThis.libWrapper.register(MODULE_ID, APPLY_DAMAGE_TARGET, applyForceFieldDamage, 'WRAPPER');
+	} else {
+		const original = prototype.applyDamage;
+		prototype.applyDamage = function (...callArgs) {
+			return applyForceFieldDamage.call(this, original, ...callArgs);
+		};
+	}
+	Object.defineProperty(prototype, WRAPPED, { value: true });
 }
 
 async function regenerateForceField(combatant) {
@@ -165,6 +175,6 @@ async function regenerateForceField(combatant) {
 	await whisperRecharge(actor, gained, next, maximum);
 }
 
-Hooks.once('init', installDamageHandling);
+Hooks.once('ready', installDamageHandling);
 Hooks.on('createItem', (item) => void rememberMaximum(item));
 Hooks.on('pf2e.startTurn', regenerateForceField);

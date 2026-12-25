@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.180] - 2026-12-25
+
+### Fixed
+
+- **Force Field**: Wrapped the base `CONFIG.Actor.documentClass.prototype.applyDamage` method on `ready` (using `libWrapper` when available, with a base-class prototype fallback) instead of monkey-patching `CONFIG.PF2E.Actor.documentClasses.{character,npc,hazard}.prototype.applyDamage` on `init`, preventing the Force Field handler from bypassing other modules (such as `pf2e-guarder`) that wrap `ActorPF2e.prototype.applyDamage`.
+
 ## [2.5.179] - 2026-12-23
 
 ### Fixed
