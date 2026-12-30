@@ -20,7 +20,7 @@ const DAMAGE_TYPES = new Set([
 	'acid', 'cold', 'electricity', 'fire', 'force', 'sonic',
 	'positive', 'negative', 'vitality', 'void', 'plasma', 'radiation',
 ]);
-const WRAPPED = Symbol.for(`${MODULE_ID}.forceFieldApplyDamage`);
+const APPLY_DAMAGE_HANDLERS = Symbol.for(`${MODULE_ID}.applyDamageHandlers`);
 const APPLY_DAMAGE_TARGET = 'CONFIG.Actor.documentClass.prototype.applyDamage';
 const SUPPORTED_ACTOR_TYPES = new Set(['character', 'npc', 'hazard']);
 
@@ -140,20 +140,39 @@ async function applyForceFieldDamage(wrapped, ...callArgs) {
 	}
 }
 
+function registerApplyDamageHandler(id, priority, handler) {
+	const prototype = CONFIG.Actor?.documentClass?.prototype;
+	if (!prototype || typeof prototype.applyDamage !== 'function') return;
+
+	let handlers = prototype[APPLY_DAMAGE_HANDLERS];
+	if (!handlers) {
+		handlers = [];
+		Object.defineProperty(prototype, APPLY_DAMAGE_HANDLERS, { value: handlers });
+		const dispatch = function (wrapped, ...callArgs) {
+			const run = (index, args) => {
+				if (index >= handlers.length) return wrapped.apply(this, args);
+				return handlers[index].handler.call(this, (...nextArgs) => run(index + 1, nextArgs), ...args);
+			};
+			return run(0, callArgs);
+		};
+		if (globalThis.libWrapper?.register) {
+			globalThis.libWrapper.register(MODULE_ID, APPLY_DAMAGE_TARGET, dispatch, 'WRAPPER');
+		} else {
+			const original = prototype.applyDamage;
+			prototype.applyDamage = function (...callArgs) {
+				return dispatch.call(this, original, ...callArgs);
+			};
+		}
+	}
+
+	if (handlers.some((entry) => entry.id === id)) return;
+	handlers.push({ id, priority, handler });
+	handlers.sort((a, b) => a.priority - b.priority);
+}
+
 function installDamageHandling() {
 	if (!supportsForceField()) return;
-	const prototype = CONFIG.Actor?.documentClass?.prototype;
-	if (!prototype || prototype[WRAPPED] || typeof prototype.applyDamage !== 'function') return;
-
-	if (globalThis.libWrapper?.register) {
-		globalThis.libWrapper.register(MODULE_ID, APPLY_DAMAGE_TARGET, applyForceFieldDamage, 'WRAPPER');
-	} else {
-		const original = prototype.applyDamage;
-		prototype.applyDamage = function (...callArgs) {
-			return applyForceFieldDamage.call(this, original, ...callArgs);
-		};
-	}
-	Object.defineProperty(prototype, WRAPPED, { value: true });
+	registerApplyDamageHandler('force-field', 10, applyForceFieldDamage);
 }
 
 async function regenerateForceField(combatant) {

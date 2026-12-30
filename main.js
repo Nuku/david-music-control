@@ -30,6 +30,7 @@ import './module/journal-transfer.js';
 import './module/creature-ambience.js';
 import './module/combatant-turn-context.js';
 import './module/force-field.js';
+import './module/errata-resistance.js';
 import './module/boss-stages.js';
 import { migrate } from './module/migrate.js';
 import('./module/encounter.js');

@@ -354,6 +354,14 @@ const settings = {
 		type: Boolean,
 		default: false,
 	},
+	enableErrataResistance: {
+		name: 'Errata Resistance',
+		hint: 'Use the PF2e Player Core p. 408 errata rules for Immunities, Weaknesses, and Resistances: each weakness and resistance applies at most once per single effect, multiple weaknesses (e.g., damage type and material) can apply together, and multi-type resistances (such as physical, spells, or all damage) apply once to the most beneficial damage type.',
+		scope: 'world',
+		config: true,
+		type: Boolean,
+		default: false,
+	},
 	creatureAmbienceDebug: {
 		name: 'Creature Ambience Debug Logging',
 		hint: 'Log creature ambience scheduling, pathfinding, and per-user playback decisions to the browser console.',
@@ -655,7 +663,7 @@ Hooks.on('renderSettingsConfig', (_app, html) => {
 		for (const key of [
 			'traitMusicMenu', 'enableCreatureAmbience', 'enableCultSystem', 'enableFullRest', 'enableBossStages',
 			'enablePartyStashMerchant', 'enableAtWillRecharge', 'enableUntypedRollRetyping',
-			'enableHalfDamageButton', 'autoApplyDamage', 'autoRollToolbeltSaves', 'downgradeSaveCritUpgrades',
+			'enableHalfDamageButton', 'autoApplyDamage', 'autoRollToolbeltSaves', 'downgradeSaveCritUpgrades', 'enableErrataResistance',
 			'creatureAmbienceDebug', 'creatureAmbienceForceLocalDebug', 'fireGlows',
 			'useDetectedTokenImage', 'detectedTokenImageMenu', 'randomlyLockedDoors',
 			'randomlyLockedDoorsChance', 'randomlyTrappedDoorsChance', 'enableVillainPoints', 'villainPointHeroPointRate',
@@ -681,8 +689,8 @@ Hooks.on('renderSettingsConfig', (_app, html) => {
 		...(isPf2Family ? [{
 			title: 'PF2e / SF2e Tools',
 			description: 'Optional PF2e and SF2e utilities for party management, chat workflows, and creature presentation.',
-			keys: ['dragonColorRandomization', 'enableBossStages', 'enableCultSystem', 'enableFullRest', 'enablePartyStashMerchant', 'enableAtWillRecharge', 'enableUntypedRollRetyping', 'enableHalfDamageButton', 'autoApplyDamage', 'autoRollToolbeltSaves', 'downgradeSaveCritUpgrades', 'creatureAmbienceDebug', 'creatureAmbienceForceLocalDebug'],
-			gmOnlyKeys: ['autoApplyDamage', 'autoRollToolbeltSaves', 'downgradeSaveCritUpgrades'],
+			keys: ['dragonColorRandomization', 'enableBossStages', 'enableCultSystem', 'enableFullRest', 'enablePartyStashMerchant', 'enableAtWillRecharge', 'enableUntypedRollRetyping', 'enableHalfDamageButton', 'autoApplyDamage', 'autoRollToolbeltSaves', 'downgradeSaveCritUpgrades', 'enableErrataResistance', 'creatureAmbienceDebug', 'creatureAmbienceForceLocalDebug'],
+			gmOnlyKeys: ['autoApplyDamage', 'autoRollToolbeltSaves', 'downgradeSaveCritUpgrades', 'enableErrataResistance'],
 		}] : []),
 		{
 			title: 'Vision',

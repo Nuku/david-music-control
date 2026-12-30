@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.5.182] - 2026-12-30
+
+### Added
+
+- **Errata Resistance**: Added an optional GM-only PF2e/SF2e world setting (`enableErrataResistance`, off by default) implementing the Player Core p. 408 errata rules for Immunities, Weaknesses, and Resistances:
+  - Multiple weaknesses (such as both damage type and material) can apply simultaneously to a single effect, while each weakness applies at most once per effect and is applied before resistances.
+  - Each resistance applies at most once per single effect, each damage type receives at most one resistance, and broad/multi-type resistances (such as `physical`, `spells`, or `all-damage`) automatically apply to the most beneficial damage type(s) via optimal matching.
+  - Preserves core `applyDamage` behavior (Shield Block, Hardness, adamantine halving, persistent damage, Undo, and IWR tooltips) and shares a single `libWrapper` `applyDamage` dispatcher with **Force Field**.
+
 ## [2.5.181] - 2026-12-25
 
 ### Changed
